@@ -45,3 +45,25 @@ test('a transient HTTP response followed by a recovered entry does not use the r
  const source={url:'https://portal.example/',name,entry_mode:'redirect',content_url:'https://old-line.example/tail.html'};let calls=0;
  const result=await resolveNavigationSource(source,options,async url=>{if(!calls++)throw sourceHttpError(502);return {url,text:body()};},async()=>{throw Error('not needed');});assert.equal(calls,2);assert.equal(result.entryFallback,undefined);assert.equal(result.url,source.url);
 });
+
+test('a blocked published redirect never gets fetched; navigation can verify its retained public body',async()=>{
+ const blocked=async()=>{throw Object.assign(Error('入口跳转地址不受支持，已阻止访问'),{code:'ENTRY_REDIRECT_UNSUPPORTED'});};
+ const calls=[];const direct=async url=>{calls.push(url);return {url,text:body()};};
+ const result=await resolveNavigationSource(source,options,blocked,direct);
+ assert.deepEqual(calls,[source.content_url]);assert.equal(result.entryFallback,true);assert.match(result.navigation[0].label,/已阻止/);
+ await assert.rejects(resolveNavigationSource(source,options,blocked,async url=>({url,text:body('其他人【绝杀一尾】')})),/未通过核验/);
+ await assert.rejects(resolveNavigationSource({...source,entry_mode:'redirect'},options,blocked,direct),/不受支持/);
+ await assert.rejects(resolveNavigationSource({...source,content_url:''},options,blocked,direct),/不受支持/);
+});
+
+test('retained public documents tolerate a changed printed domain only with the same author and column',async()=>{
+ const old='广西汇《稳赚15码》490107.com',current='广西汇《稳赚15码》4901077.com';
+ const s={url:'http://490107.com/',content_url:clientUrl,entry_mode:'redirect',name:old};
+ const o={name:old,identity:old,kind:'15码',selector:'auto',sample:'340期:稳赚15码【'+Array.from({length:15},(_,i)=>i+1).join(' ')+'】'};
+ const blocked=async url=>({url,text:'<title>安全验证</title>请拖动滑块'}),html=title=>'<section><h2>'+title+'</h2><p>'+o.sample+'</p></section>';
+ const result=await resolveNavigationSource(s,o,blocked,async url=>({url,text:clientScript(html(current))}));
+ assert.equal(result.identity,current);assert.equal(result.entryFallback,true);
+ for(const title of ['其他作者《稳赚15码》4901077.com','广西汇《其他15码》4901077.com'])await assert.rejects(resolveNavigationSource(s,o,blocked,async url=>({url,text:clientScript(html(title))})),/未通过核验/);
+ const numeric={...source,entry_mode:'redirect',content_url:clientUrl};
+ await assert.rejects(resolveNavigationSource(numeric,options,blocked,async url=>({url,text:clientScript(body('009999.com【绝杀一尾】'))})),/未通过核验/);
+});

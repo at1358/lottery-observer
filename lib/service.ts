@@ -3,10 +3,10 @@ import { env } from 'cloudflare:workers';
 import {evaluate, statistics, parsePrediction, splitPeriods, inferKind, validateDraw, parseMacauSocket, KINDS} from './domain.mjs';
 import {resolveModule} from './content-resolver.mjs';
 import {resolveNavigationSource} from './source-resolver.mjs';
-import {decodeClientResponse} from './client-document.mjs';
+import {decodeClientResponse,clientDocumentRoute} from './client-document.mjs';
 import {effectivePrediction} from './complete-prediction.mjs';
 import {purgedPeriodKey} from './trash-purge.mjs';
-import {transientSourceError,sourceHttpError,sourceBodyLimit} from './source-transport.mjs';
+import {transientSourceError,sourceHttpError,sourceBodyLimit,sourceVerificationError} from './source-transport.mjs';
 import {DEFAULT_SCHEDULE,validateSchedule,effectiveSchedule,nextScheduledRun,estimatedExecution} from './schedule.mjs';
 import {DEFAULT_HISTORY,parseHistory,historyUrl} from './draw-history.mjs';
 import {DEFAULT_DRAW_SCHEDULE,collectionOutcome,incompleteCollectionMessage} from './collection-deadline.mjs';
@@ -61,7 +61,7 @@ async function download(url:string,strictOrigin=false,referer?:string,exposeRedi
  let u=checkUrl(url);
  for(let hop=0;hop<5;hop++){
   const response=await fetch(u.href,{redirect:'manual',signal:AbortSignal.timeout(18000),...(transport?{method:'POST',body:transport.body}:{}),headers:{'User-Agent':'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36','Accept':'text/html,application/xhtml+xml,application/json;q=0.9,*/*;q=0.8','Accept-Language':'zh-CN,zh;q=0.9','Cache-Control':'no-cache','Referer':referer||u.origin+'/',...(transport?{'Content-Type':'application/x-www-form-urlencoded','Origin':new URL(referer||url).origin}:{})}});
-  if(response.status>=300&&response.status<400){const location=response.headers.get('location');if(!location)throw Error('跳转地址为空');const next=checkUrl(new URL(location,u).href);if(exposeRedirect)return {text:'',url:u.href,redirectUrl:next.href,redirectRequest:[307,308].includes(response.status)?transport:undefined};if(strictOrigin&&next.origin!==new URL(url).origin){const error:any=Error('来源对服务器请求返回跨站跳转，已停止本次采集；浏览器可能仍可访问，已有留档资料可以继续复核');error.code='UNRELATED_REDIRECT';throw error;}u=next;continue;}
+  if(response.status>=300&&response.status<400){const location=response.headers.get('location');if(!location)throw Error('跳转地址为空');let next;try{next=checkUrl(new URL(location,u).href);}catch(error){if(exposeRedirect)throw Object.assign(Error('入口跳转地址不受支持，已阻止访问；'+(error as Error).message),{code:'ENTRY_REDIRECT_UNSUPPORTED'});throw error;}if(exposeRedirect)return {text:'',url:u.href,redirectUrl:next.href,redirectRequest:[307,308].includes(response.status)?transport:undefined};if(strictOrigin&&next.origin!==new URL(url).origin){const error:any=Error('来源对服务器请求返回跨站跳转，已停止本次采集；浏览器可能仍可访问，已有留档资料可以继续复核');error.code='UNRELATED_REDIRECT';throw error;}u=next;continue;}
   if(!response.ok)throw sourceHttpError(response.status);
   const reader=response.body?.getReader();if(!reader)throw Error('网站没有返回内容');
   const chunks:Uint8Array[]=[],limit=sourceBodyLimit(u.href);let size=0;
@@ -69,15 +69,16 @@ async function download(url:string,strictOrigin=false,referer?:string,exposeRedi
   const bytes=new Uint8Array(size);let offset=0;for(const c of chunks){bytes.set(c,offset);offset+=c.length;}
   const head=new TextDecoder().decode(bytes.slice(0,2048));const charset=(response.headers.get('content-type')?.match(/charset=["']?([^;\s"']+)/i)||head.match(/charset=["']?([^\s"'>;]+)/i))?.[1]||'utf-8';
   let text:string;try{text=new TextDecoder(charset).decode(bytes);}catch{text=new TextDecoder().decode(bytes);}
+  const verification=sourceVerificationError(text);if(verification)throw verification;
   return {text:decodeClientResponse(text,u.href,response.headers.get('iv')),url:u.href};
  }
  throw Error('网站跳转次数过多');
 }
-async function sourceDownload(url:string){
+async function sourceDownload(url:string,referer?:string){
  let lastError:any;
  for(let attempt=0;attempt<3;attempt++){
   const target=checkUrl(url);if(attempt)target.searchParams.set('_period_observer_retry',Date.now()+'-'+attempt);
-  try{const result=await download(target.href,true);const canonical=new URL(result.url);canonical.searchParams.delete('_period_observer_retry');return {...result,url:canonical.href};}
+  try{const result=await download(target.href,true,referer);const canonical=new URL(result.url);canonical.searchParams.delete('_period_observer_retry');return {...result,url:canonical.href};}
   catch(e:any){lastError=e;if(e.code!=='UNRELATED_REDIRECT'&&!(attempt===0&&transientSourceError(e)))throw e;}
  }
  throw lastError;
@@ -89,9 +90,10 @@ export async function previewSource(s:any){
  let extracted:any,lastError:any;
  let contentPath='';try{if(s.content_url)contentPath=new URL(s.content_url).pathname;}catch{}
  const options={selector:s.selector||'auto',sample,name:s.name,kind:kindHint,identity:s.locator_identity||'',identityAliases:s.entry_mode==='navigation'&&s.entry_keyword?[s.entry_keyword]:[],contentPath,autoRelocate:s.auto_relocate!==false&&s.auto_relocate!==0};
- if(s.url&&['navigation','redirect'].includes(s.entry_mode))extracted=await resolveNavigationSource(s,options,(url:string,referer?:string,transport?:{method:string,body:string})=>download(url,true,referer,true,transport),sourceDownload);
+ const readSource=(url:string)=>sourceDownload(url,clientDocumentRoute(url)&&s.url?s.url:undefined);
+ if(s.url&&['navigation','redirect'].includes(s.entry_mode))extracted=await resolveNavigationSource(s,options,(url:string,referer?:string,transport?:{method:string,body:string})=>download(url,true,referer,true,transport),readSource);
  const urls=s.url?[...new Set([s.content_url,s.url].filter(Boolean))]:[''];
- for(const url of extracted?[]:urls){try{const data=url?await sourceDownload(url):{text:String(s.text||''),url:'https://text-preview.invalid/'};extracted=await resolveModule(data,{selector:s.selector||'auto',sample,name:s.name,kind:kindHint,identity:s.locator_identity||'',autoRelocate:s.auto_relocate!==false&&s.auto_relocate!==0},sourceDownload);if(urls[0]!==url)extracted.relocated=true;break;}catch(error){lastError=error;}}
+ for(const url of extracted?[]:urls){try{const data=url?await readSource(url):{text:String(s.text||''),url:'https://text-preview.invalid/'};extracted=await resolveModule(data,{selector:s.selector||'auto',sample,name:s.name,kind:kindHint,identity:s.locator_identity||'',autoRelocate:s.auto_relocate!==false&&s.auto_relocate!==0},readSource);if(urls[0]!==url)extracted.relocated=true;break;}catch(error){lastError=error;}}
  if(!extracted)throw lastError;
  const text=extracted.text;const kind=extracted.kind;
  const rows=splitPeriods(text).map((r:any)=>({...r,kind,parsed:{...parsePrediction(r.raw,kind,s.name),...(extracted.sourceRules&&(s.year===undefined||(r.explicitYear||+s.year+(r.yearOffset||0))===+s.year)?{sourceRules:extracted.sourceRules}:{})}}));

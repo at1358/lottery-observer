@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {transientSourceError,sourceHttpError,sourceBodyLimit} from '../lib/source-transport.mjs';
+import {transientSourceError,sourceHttpError,sourceBodyLimit,sourceVerificationError} from '../lib/source-transport.mjs';
 
 test('only recognized public encoded document paths receive the bounded 3 MB transport allowance',()=>{
  assert.equal(sourceBodyLimit('https://cdn.example/upload/script/11/d3cfe58782527430.js'),3000000);
@@ -14,4 +14,11 @@ test('temporary HTTP errors carry source status without changing our API status 
  for(const status of [408,500,502,503,504]){const e=sourceHttpError(status);assert.equal(e.httpStatus,status);assert.equal(e.status,undefined);assert.equal(transientSourceError(e),true);assert.match(e.message,new RegExp('HTTP '+status));}
  for(const status of [400,401,403,404,410,429,501,505])assert.equal(transientSourceError(sourceHttpError(status)),false);
  assert.equal(transientSourceError(Object.assign(sourceHttpError(503),{cause:{code:'CERT_HAS_EXPIRED'}})),false);
+});
+
+test('verification HTML is identified before a public widget is treated as malformed data',()=>{
+ for(const html of ['<title>安全验证</title>请拖动滑块','<title>Security</title><script src="/.cdn/challenge/verify"></script>']){
+  const error=sourceVerificationError(html);assert.equal(error.code,'ENTRY_HUMAN_VERIFICATION');assert.equal(transientSourceError(error),false);
+ }
+ for(const html of ['<h2>安全验证说明</h2><p>340期资料【01 02】</p>','<title>Security</title>ordinary article','ab00ef1223'])assert.equal(sourceVerificationError(html),null);
 });
