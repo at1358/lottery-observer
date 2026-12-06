@@ -8,6 +8,7 @@ let cookie='';
 async function api(route,data,status=200){const r=await fetch(base+'/api/'+route,{headers:{cookie,'Content-Type':'application/json'},...(data===undefined?{}:{method:'POST',body:JSON.stringify(data)})}),value=await r.json();assert.equal(r.status,status,route+':'+JSON.stringify(value));if(r.headers.get('set-cookie'))cookie=r.headers.get('set-cookie').split(';')[0];return value;}
 await api('auth/login',{username:'qa-admin',password:'Local-only-admin-Password-9276'});
 const db=new DatabaseSync(path.join(process.env.QA_DATA_DIR,'observer.sqlite')),dir=process.env.QA_DATA_DIR,write=(name,value)=>writeFileSync(path.join(dir,name),value),name='沧笙踏歌【36码中特】',numbers=Array.from({length:36},(_,i)=>String(i+1).padStart(2,'0')).join(' '),raw='340期:【36码中特】开:？00准\n'+numbers;
+const priorExpected=db.prepare("SELECT value FROM settings WHERE key='expectedDrawPeriods'").get();db.prepare("DELETE FROM settings WHERE key='expectedDrawPeriods'").run();
 const body=title=>'<section><h2>'+title+'</h2><p>'+raw.replace('\n','<br>')+'</p></section>';
 write('recovery-body.html',body(name));
 const saved=await api('source',{name,url:'https://qa-recovery-body.example/',year:2026,kind:'36码',sample:raw,selector:'auto',entry_mode:'direct',interval:120,schedule_mode:'daily',daily_time:'11:00',enabled:false,collectNow:true});assert.equal(saved.warning,null);
@@ -26,5 +27,17 @@ write('recovery-widget-mode.txt','valid');await api('sources/crawl',{id:seed.id}
 write('recovery-widget-mode.txt','challenge');const failed=await api('sources/crawl',{id:seed.id},400);assert.match(failed.error,/浏览器安全验证/);assert.doesNotMatch(failed.error,/响应格式已变化/);
 write('recovery-widget-mode.txt','valid');await api('sources/crawl',{id:seed.id});
 const requests=readFileSync(process.env.QA_FETCH_LOG,'utf8').trim().split('\n').map(line=>JSON.parse(line));assert.ok(requests.filter(r=>r.kind==='recovery-widget').length>=3);assert.ok(requests.filter(r=>r.kind==='recovery-widget').every(r=>r.referer==='https://qa-recovery-public-entry.example/'));
+write('recovery-widget-mode.txt','');
+const staleName='QA 资料尚未发布【36码中特】';write('recovery-body.html',body(staleName).replace('340期','339期'));
+const stale=await api('source',{name:staleName,url:'https://qa-recovery-body.example/',year:2026,kind:'36码',sample:raw.replace('340期','339期'),selector:'auto',entry_mode:'direct',interval:120,schedule_mode:'daily',daily_time:'11:00',enabled:true,collectNow:true});assert.equal(stale.warning,null);
+const today=new Date(Date.now()+8*3600000).toISOString().slice(0,10);
+db.prepare('INSERT INTO settings(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value').run('expectedDrawPeriods',JSON.stringify({'2026-340':{year:2026,issue:'340',date:today}}));
+db.prepare('UPDATE sources SET next_run=? WHERE id=?').run('2026-11-06T03:00:00.000Z',stale.id);
+const missing=await api('sources/crawl',{id:stale.id},400);assert.match(missing.error,/第 340 期独立资料/);
+assert.equal(db.prepare('SELECT COUNT(*) AS n FROM predictions WHERE source_id=? AND issue=\'340\'').get(stale.id).n,0);
+const runtime=db.prepare('SELECT next_run,daily_time,enabled FROM sources WHERE id=?').get(stale.id);
+assert.equal(runtime.daily_time,'11:00');assert.equal(runtime.enabled,1);assert.ok(Date.parse(runtime.next_run)<=Date.now()+61*60000);assert.ok(Date.parse(runtime.next_run)>Date.now()+59*60000);
+write('recovery-body.html',body(staleName));assert.equal((await api('sources/crawl',{id:stale.id})).inserted,1);assert.equal(db.prepare('SELECT next_run,error FROM sources WHERE id=?').get(stale.id).next_run,runtime.next_run);assert.equal(db.prepare('SELECT error FROM sources WHERE id=?').get(stale.id).error,null);
+if(priorExpected)db.prepare('UPDATE settings SET value=? WHERE key=\'expectedDrawPeriods\'').run(priorExpected.value);else db.prepare("DELETE FROM settings WHERE key='expectedDrawPeriods'").run();
 assert.equal(db.prepare('PRAGMA quick_check').get().quick_check,'ok');db.close();
-console.log('PASS: blocked entry redirect is never visited, retained same-author public body recovers, other author is rejected, schedules and first archives survive, public widget retains entry Referer and accurately reports verification.');
+console.log('PASS: blocked entry redirect never visited, retained same-author body recovery, first archives and schedules preserved, public widget Referer and verification classification, stale-period batch rejection, hourly enabled retries and complete-period recovery.');

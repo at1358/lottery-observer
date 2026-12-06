@@ -192,10 +192,12 @@ export async function ingest(source:any,rows:any[],historical=false){
  await batches(commands);for(const observation of observations){const result=await recordRecommendationObservation(observation.id,observation.raw,observation.kind,observation.parsed,stamp);if(result.changed)changed++;}return {inserted,changed};
 }
 export async function crawlBatchSource(input:any){
- const [source]=await list('SELECT id,url FROM sources WHERE id=? AND deleted_batch IS NULL',input.id);
+ const [source]=await list('SELECT id,url,year FROM sources WHERE id=? AND deleted_batch IS NULL',input.id);
  if(!source)throw Error('找不到该来源');
  if(!source.url)throw Error('该来源尚未配置网址，请先设置资料网址');
- return crawl(source.id,undefined,{preserveSchedule:true});
+ const today=new Date(Date.now()+8*3600000).toISOString().slice(0,10),expected=Object.values(await getSetting('expectedDrawPeriods')) as any[],closed=new Set((await list('SELECT year,issue FROM draws WHERE year=?',source.year)).map(d=>d.year+'-'+d.issue));
+ const period=expected.filter(p=>p.year===source.year&&p.date===today&&!closed.has(p.year+'-'+p.issue)).sort((a,b)=>Number(a.issue)-Number(b.issue))[0];
+ return crawl(source.id,undefined,{preserveSchedule:true,requiredIssue:period?.issue});
 }
 export async function crawl(sourceId:string,text?:string,options:any={}){
  const [s]=await list('SELECT * FROM sources WHERE id=? AND deleted_batch IS NULL',sourceId);if(!s)throw Error('找不到该来源');
@@ -211,7 +213,7 @@ export async function crawl(sourceId:string,text?:string,options:any={}){
   if(result.navigation?.length)await run('INSERT INTO settings(key,value) SELECT ?,? WHERE EXISTS(SELECT 1 FROM sources WHERE id=? AND deleted_batch IS NULL) ON CONFLICT(key) DO UPDATE SET value=excluded.value','sourceNavigation:'+s.id,JSON.stringify({resolvedAt:now(),contentUrl:result.url,steps:result.navigation}),s.id);
   if(result.relocated)await log('正文自动定位','success',`${s.name}：已确认同一栏目并自动更新正文位置`,1,s.id);
   await log(s.name,'success',`新增 ${counts.inserted} 条，发现 ${counts.changed} 条内容变更${result.entryFallback?'；固定入口暂不可用，已使用上次核验的同栏目正文':''}`,counts.inserted,s.id);return counts;
- }catch(e:any){const defaults=await getSetting('collectionSchedule',DEFAULT_SCHEDULE);await run('UPDATE sources SET last_run=?,next_run=CASE WHEN ? THEN next_run ELSE ? END,error=? WHERE id=?',now(),options.preserveSchedule?1:0,options.preserveSchedule?null:nextSourceCollection(s,defaults,true),e.message,s.id);await log(s.name,'error',e.message,0,s.id);throw e;}
+ }catch(e:any){const defaults=await getSetting('collectionSchedule',DEFAULT_SCHEDULE),preserve=options.preserveSchedule&&(!s.enabled||!options.requiredIssue);await run('UPDATE sources SET last_run=?,next_run=CASE WHEN ? THEN next_run ELSE ? END,error=? WHERE id=?',now(),preserve?1:0,preserve?null:nextSourceCollection(s,defaults,true),e.message,s.id);await log(s.name,'error',e.message,0,s.id);throw e;}
 }
 export async function saveDraw(input:any,provenance='手动录入',allowUnknownTime=false,deferVerification=false){
  const d=validateDraw(input,allowUnknownTime);const drawnAt=d.drawnAt?new Date(d.drawnAt).toISOString():null;

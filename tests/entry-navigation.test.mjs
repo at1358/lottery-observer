@@ -87,3 +87,12 @@ test('880555 multiline frame template is parsed as published text, without execu
  const links=navigationLinks('<script>'+multiline+'</script>','https://line.example/#dh','六合宝典【必开㊱码】');assert.equal(links[0].url,'https://line.example/payloads/dh.html');
  assert.deepEqual(navigationLinks('<script>'+multiline+'</script>','https://line.example/#admin','六合宝典【必开㊱码】'),[]);
 });
+
+test('one verified-entry line requiring a challenge does not prevent checking another published line',async()=>{
+ const calls=[],pages={'http://entry.example/':'<a href="https://blocked.example/">线路入口1</a><a href="https://working.example/">线路入口2</a>','https://blocked.example/':'<title>安全验证</title>请拖动滑块','https://working.example/':content};
+ const result=await discoverEntry('http://entry.example/',options,async url=>{calls.push(url);assert.ok(url in pages);return {url,text:pages[url]};});
+ assert.equal(result.url,'https://working.example/');assert.deepEqual(calls,Object.keys(pages));
+ const blocked=async url=>({url,text:url==='http://entry.example/'?pages[url]:'<title>安全验证</title>请拖动滑块'});
+ await assert.rejects(discoverEntry('http://entry.example/',options,blocked),error=>error.code==='ENTRY_HUMAN_VERIFICATION');
+ let attempts=0;await assert.rejects(discoverEntry('http://entry.example/',options,async url=>{attempts++;return blocked(url);},{maxRequests:2}),error=>error.code==='ENTRY_HUMAN_VERIFICATION');assert.equal(attempts,2);
+});
