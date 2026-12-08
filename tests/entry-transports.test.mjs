@@ -9,6 +9,30 @@ test('published hostname-encoded script address is decoded with the original ent
 test('the auto-submit bridge forwards only its two literal public fields with escaped slashes decoded',()=>{const [link]=publicEntryTransports('<script>'+bridge+'</script>','http://entry.example/');assert.equal(link.url,'https://bridge.example/redirect/');assert.equal(link.request.method,'POST');assert.deepEqual(Object.fromEntries(new URLSearchParams(link.request.body)),{data:token,checked:'ok'});});
 test('hex-escaped location bridge is decoded as data',()=>{assert.equal(publicEntryTransports(redirect,'https://bridge.example/')[0].url,'https://portal.example/start');});
 
+const characterRedirect=(target='https://+fanstr+|line|example',offset=1)=>String.raw`function SjLet(length){const characters='abcdefghijklmnopqrstuvwxyz0123456789';let result='';for(let i=0;i<length;i++){result+=characters.charAt(Math.floor(Math.random()*characters.length));}return result;}function decodeTarget(arr,off){return arr.map(code=>String.fromCharCode(code-off)).join('');}function gotourl(){var jsurl=decodeTarget(${JSON.stringify([...target].map(c=>c.charCodeAt(0)+offset))},${offset});jsurl=jsurl.replace(/\+fanstr\+/g,SjLet(5)).replace(/\|/g,'.');window.location.href=jsurl;}gotourl();throw new Error('never execute');`;
+test('published character-code redirect decodes its literal URL and bounded random label',()=>{
+ const [link]=publicEntryTransports('<script>'+characterRedirect()+'</script>','https://dispatch.example/data.js');
+ assert.match(link.url,/^https:\/\/[a-f0-9]{5}\.line\.example\/$/);assert.equal(link.referer,'https://dispatch.example/data.js');assert.equal(link.request,undefined);
+ assert.match(publicEntryTransports('<script>'+characterRedirect('https://+fanstr+|line|example:8443/start?q=1',3)+'</script>','https://dispatch.example/')[0].url,/\.line\.example:8443\/start\?q=1$/);
+});
+test('changed decoder, nonliteral input, invalid characters and oversized character routes fail closed',()=>{
+ const valid=characterRedirect();
+ for(const script of [valid.replace('code-off','code+off'),valid.replace(/decodeTarget\(\[[^\]]+\],1\)/,'decodeTarget(document.cookie,1)'),valid.replace('SjLet(5)','SjLet(99)'),valid.replace('SjLet(5)','readSecrets()'),valid.replace('window.location.href=jsurl','window.location.href=document.cookie'),characterRedirect('javascript:+fanstr+|line|example'),characterRedirect('https://user:pass@+fanstr+|line|example'),characterRedirect('https://+fanstr+|line|example\n'),characterRedirect('https://+fanstr+|line|example/'+ 'a'.repeat(4100)),characterRedirect('https://+fanstr+|line|example',256)])assert.deepEqual(publicEntryTransports('<script>'+script+'</script>','https://dispatch.example/'),[]);
+});
+test('character-code entry reaches and verifies the requested author and column',async()=>{
+ const calls=[],raw='343期:【暴富⑮码】开:？00准\n【01 02 03 04 05 06 07 08 09 10 11 12 13 14 15】',name='澳门管家婆 13349.com【暴富⑮码】';
+ const result=await discoverEntry('http://entry.example/',{name,kind:'15码',keyword:name,sample:raw},async url=>{
+  calls.push(url);const u=new URL(url);
+  if(u.hostname==='entry.example')return {url,text:u.pathname==='/'?'<script src="/entry.js"></script>':characterRedirect()};
+  assert.match(u.hostname,/^[a-f0-9]{5}\.line\.example$/);
+  return {url,text:u.pathname==='/'?'<a href="/column.html">'+name+'</a>':'<section><h2>'+name+'</h2><p>'+raw.replace('\n','<br>')+'</p></section>'};
+ });
+ assert.equal(calls.length,4);assert.match(result.url,/\/column\.html$/);assert.match(result.text,/343期/);assert.equal(result.identity,name);
+});
+test('character-code navigation retains same-name ambiguity checks',async()=>{
+ await assert.rejects(discoverEntry('http://entry.example/',{name:'经典24码',keyword:'经典24码',kind:'24码'},async url=>({url,text:new URL(url).hostname==='entry.example'?'<script>'+characterRedirect()+'</script>':'<a href="/one">甲作者【经典24码】</a><a href="/two">乙作者【经典24码】</a>'})),/多个同名栏目/);
+});
+
 const checkedLines=urls=>`<a id="js-alert-btn" href="#">点击进入</a><script>let jump_domains=${JSON.stringify(urls)};let btn=document.getElementById("js-alert-btn");function iosSafeRedirect(url){const target=url;btn.href=target;window.location.replace(target);}function checkDomain(index){let info={url:jump_domains[index]};iosSafeRedirect(info.url);}checkDomain(0);throw new Error("never execute");</script>`;
 test('published line-checker destinations are read as bounded literal URLs without executing checks',()=>{
  const html=checkedLines(['https://first.example:17455','https://second.example:17455###@']);assert.deepEqual(publicEntryTransports(html,'https://entry.example/').map(l=>l.url),['https://first.example:17455/','https://second.example:17455/']);
