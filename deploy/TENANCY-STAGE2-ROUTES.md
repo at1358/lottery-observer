@@ -121,6 +121,11 @@
 
 | 路由 | 权限 | 负向测试 |
 | --- | --- | --- |
+| `POST /api/platform/backups/export` | 仅超级管理员，租户调用审计 | `HTTP-PLATFORM-POST platform/backups/export` |
+| `POST /api/platform/backups/upload` | 仅超级管理员，租户调用审计 | `HTTP-PLATFORM-POST platform/backups/upload` |
+| `POST /api/platform/backups/import` | 仅超级管理员，租户调用审计 | `HTTP-PLATFORM-POST platform/backups/import` |
+| `GET /api/platform/backups/status` | 仅超级管理员，租户调用审计 | `HTTP-PLATFORM-GET platform/backups/status` |
+| `GET /api/platform/backups/download` | 仅超级管理员，租户调用审计 | `HTTP-PLATFORM-GET platform/backups/download` |
 | `GET /api/platform/tenants` | 仅超级管理员，租户调用审计 | `HTTP-PLATFORM-GET platform/tenants` |
 | `GET /api/platform/users` | 仅超级管理员，租户调用审计 | `HTTP-PLATFORM-GET platform/users` |
 | `GET /api/platform/permissions` | 仅超级管理员，租户调用审计 | `HTTP-PLATFORM-GET platform/permissions` |
@@ -160,8 +165,9 @@
 - `HTTP-MENU`：PC、/m、资料及自建详情页直接访问越权时404。
 - `HTTP-HTTPS`：租户与超级管理员均拒绝明文及不匹配转发头。
 - `HTTP-PERMISSIONS`：按用户 deny 生效；变更权限撤销含Android在内的旧会话；配额变更不踢会话。
+- `tests/tenant-backup.integration.mjs`：五个备份接口的HTTPS/平台身份、跨操作者任务ID、流式上传、错密钥/篡改、只导入新租户、全库只恢复独立文件及桌面/m页面访问。
 - 正向验证：本租户原文采集、开奖复核、目录递归/回收、组合、成本和CSV；超级管理员只读、密码确认写入与审计。
 
 ## 阶段边界
 
-`GET /api/backup` 在升级库上只允许超级管理员进入，随后返回501，拒绝旧明文导出；加密产品备份在阶段5实现。未升级的旧单租户运行时保持原接口。阶段3调度见TENANCY-STAGE3.md；完整权限界面、产品备份、最终升级验收仍未交付，生产就绪标记仍不得开启。
+`GET /api/backup` 在升级库上只允许超级管理员进入，随后返回501，拒绝旧明文导出；加密产品备份已在阶段5接入五个独立平台接口，详见TENANCY-STAGE5.md。未升级的旧单租户运行时保持原接口。阶段4界面已审阅，阶段5待审，阶段6最终升级验收尚未完成，生产就绪标记仍不得开启。

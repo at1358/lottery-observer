@@ -4,6 +4,7 @@ import {BUSINESS_ACTIONS,effectivePermissions} from '../lib/tenancy/permissions.
 import {MENU_LABELS,ACTION_LABELS} from '../lib/client-permissions.mjs';
 import {tenancyApi} from './tenancy-api';
 import {workspaceHref} from './mobile-navigation';
+import BackupConsole from './backup-console';
 import type {PermissionUser} from './permission-controls';
 type Tenant={id:string;name:string;status:string;max_sources:number;max_combinations:number;max_simulations:number;min_collection_interval:number};
 type Member={id:string;username:string;name:string;role:string;enabled:number;tenant_id:string;user_kind:string;template_id:string;permission_overrides:string};
@@ -11,7 +12,7 @@ type Template={id:string;name:string;permissions_json:string};
 type RecordPack={columns:string[];rows:Record<string,unknown>[];total:number;page:number;pageSize:number};
 type Overrides=Record<string,'allow'|'deny'|'inherit'>;
 const labels:Record<string,string>={win:'正确期数',loss:'错误期数',total:'总期资料',rate:'正确率（%）',errorRate:'错误率（%）',latestWin:'最近正确期号',latestLoss:'最近错误期号',collectionFailed:'采集失败',pending:'待开奖',review:'待复核',tenant_id:'租户ID',tenant_name:'所属租户',id:'记录ID',name:'名称',kind:'类型',year:'年份',issue:'期号',raw:'首次原文',first_seen:'首次采集',number:'特码',zodiac:'生肖',numbers:'号码',zodiacs:'生肖',draw_date:'开奖日期',enabled:'已启用',last_run:'最近采集',next_run:'下次采集',sources:'来源数',materials:'资料数',draws:'开奖数',folders:'目录数',ledger_type:'账本类型',settled:'已结算期数',profitCents:'盈亏（分）',balanceCents:'余额（分）',lastCheckedAt:'最近核算'};
-const navigation=[['all-tenants','全部租户汇总'],['tenants','租户管理'],['users','用户权限'],['role-templates','角色模板'],['audit','审计日志']];
+const navigation=[['all-tenants','全部租户汇总'],['tenants','租户管理'],['users','用户权限'],['role-templates','角色模板'],['audit','审计日志'],['backups','加密备份与导入']];
 const menuLabels:Record<string,string>=MENU_LABELS,actionLabels:Record<string,string>=ACTION_LABELS;
 const actions=['view','create','edit','delete','run','export','restore','purge'];
 const fail=(e:unknown)=>e instanceof Error?e.message:'操作失败';
@@ -23,7 +24,7 @@ export function PermissionMatrix({base,overrides,onChange}:{base:string[];overri
 export default function PlatformConsole({user,view}:{user:PermissionUser;view:string}){
  const selected=navigation.some(([key])=>key===view)?view:'all-tenants';
  return <main className="platform-console"><nav aria-label="平台管理菜单">{navigation.map(([key,label])=><a key={key} aria-current={selected===key?'page':undefined} href={workspaceHref('/?view='+key)}>{label}</a>)}{user.tenantId&&<a href={workspaceHref('/')}>返回租户工作台</a>}</nav><header><h1>{navigation.find(([key])=>key===selected)?.[1]}</h1><p>平台管理仅超级管理员可用。跨租户浏览为只读，查看、切换和修改均记录审计。</p></header>
- {selected==='all-tenants'?<AllTenantRecords/>:selected==='tenants'?<Tenants/>:selected==='audit'?<Audit/>:<Members templatesOnly={selected==='role-templates'}/>}</main>;
+ {selected==='backups'?<BackupConsole/>:selected==='all-tenants'?<AllTenantRecords/>:selected==='tenants'?<Tenants/>:selected==='audit'?<Audit/>:<Members templatesOnly={selected==='role-templates'}/>}</main>;
 }
 function AllTenantRecords(){const [tenants,setTenants]=useState<Tenant[]>([]),[kind,setKind]=useState('sources'),[tenant,setTenant]=useState(''),[page,setPage]=useState(1),[pack,setPack]=useState<RecordPack|null>(null),[error,setError]=useState('');
  const query=new URLSearchParams({kind,page:String(page),...(tenant?{tenantId:tenant}:{})}).toString();

@@ -1,5 +1,7 @@
 # 期数采集台
 
+**当前进度：阶段5待审，未上线。** 调度补正180d66d、阶段4的2c98a96已由用户审阅通过；CSV安全补正已独立提交a7dfa08。新增加密备份/导入页面、全库及单租户OBSENC01流式归档、新租户原子导入并暂停计划，见[阶段5文件清单、测试和限制](deploy/TENANCY-STAGE5.md)、[CSV补正](deploy/TENANCY-CSV-REVIEW.md)。阶段6尚未完成，生产不部署、不迁移，就绪开关不开放；下文较早进度段落为历史。
+
 **Linux多租户开发进度**：调度公平性补正180d66d已推送，阶段4提供权限矩阵、租户视角、全部租户只读列表与带租户列CSV。详见[阶段4文件与验证](deploy/TENANCY-STAGE4.md)、[调度补正](deploy/TENANCY-SCHEDULER-FAIRNESS.md)。阶段5加密产品备份及阶段6最终升级验收尚未完成，生产不部署、不迁移，就绪开关不开放。以下阶段3及更早段落保留为历史。
 
 **Linux多租户阶段3（待审，未上线）**：[逐租户巡检、网络限频、测试与剩余阶段](deploy/TENANCY-STAGE3.md)。阶段2审阅补正已提交9cabf39：[修正清单](deploy/TENANCY-STAGE2-REVIEW.md)、[全仓共享状态审计](deploy/TENANCY-MODULE-STATE.md)、[生产行数合成性能对比](deploy/TENANCY-PERFORMANCE.md)。生产未部署、未迁移，全部阶段验收标记未写入生产。

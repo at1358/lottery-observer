@@ -4,6 +4,21 @@ add_header Vary "User-Agent" always;
 if ($period_observer_mobile_target) {
     return 302 $period_observer_mobile_target$is_args$args;
 }
+# HTTPS only. Stream uploads/metadata; passphrases must not reach proxy temp files.
+location ^~ /api/platform/backups/ {
+    client_max_body_size 8g;
+    proxy_request_buffering off;
+    proxy_buffering off;
+    access_log off;
+    proxy_pass http://127.0.0.1:3000;
+    proxy_http_version 1.1;
+    proxy_set_header Host $host;
+    proxy_set_header X-Forwarded-Host $host;
+    proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_set_header X-Forwarded-For $remote_addr;
+    proxy_set_header CF-Connecting-IP "";
+    proxy_read_timeout 180s;
+}
 location / {
     proxy_pass http://127.0.0.1:3000;
     proxy_http_version 1.1;

@@ -4,3 +4,4 @@
 @media(max-width:769px){.tenant-workspace .mobile-bottom-nav{grid-template-columns:repeat(auto-fit,minmax(56px,1fr))}}
 
 @media(max-width:769px){.platform-panel table{min-width:690px}.platform-panel .permission-matrix table{min-width:760px}}
+.backup-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px}.backup-grid form{display:flex;flex-direction:column;gap:14px;border:1px solid #dce8f5;border-radius:12px;padding:20px;min-width:0}.backup-grid label{display:flex;flex-direction:column;gap:6px}.backup-grid input,.backup-grid select{width:100%;min-width:0}.backup-result{margin-top:24px;padding:20px;background:#f3f8ff;border-radius:12px;overflow-wrap:anywhere}.backup-result ul{padding-left:20px}.backup-console h2{font-size:17px}@media(max-width:768px){.backup-grid{grid-template-columns:1fr;gap:16px}.backup-grid form{padding:14px}.backup-result{padding:14px}}

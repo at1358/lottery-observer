@@ -15,7 +15,10 @@ export function unscopedPrivateAliases(sql){
 }
 
 // Migration, hashing and precheck are offline tools, never API repositories.
-const sqlModules=new Set(['context.mjs','store.mjs','platform-store.mjs','migration.mjs','database.mjs','precheck.mjs','table-hash.mjs','accounts.mjs','http-access.mjs','readiness.mjs','tick-coordinator.mjs','platform-maintenance.mjs']);
+// Product backup repositories operate only after the platform boundary. Their
+// unscoped scans are confined to a private archive/staging DB; the final running
+// DB transaction only inserts a new UUID tenant. No business service gets SQL.
+const sqlModules=new Set(['backup-schema.mjs','backup-hash.mjs','backup-policy.mjs','backup-validation.mjs','backup-store.mjs','backup-http.mjs','context.mjs','store.mjs','platform-store.mjs','migration.mjs','database.mjs','precheck.mjs','table-hash.mjs','accounts.mjs','http-access.mjs','readiness.mjs','tick-coordinator.mjs','platform-maintenance.mjs']);
 export function checkTenantSources(sources){
   const errors=[];
   for(const [name,text] of Object.entries(sources)){

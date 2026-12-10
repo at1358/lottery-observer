@@ -177,6 +177,20 @@ server {{
         add_header Cache-Control "no-cache" always;
         limit_except GET HEAD {{ deny all; }}
     }}
+    location ^~ /api/platform/backups/ {{
+        client_max_body_size 8g;
+        proxy_request_buffering off;
+        proxy_buffering off;
+        access_log off;
+        proxy_pass http://127.0.0.1:{port};
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-Host $host;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header CF-Connecting-IP "";
+        proxy_read_timeout 180s;
+    }}
     location / {{
         proxy_pass http://127.0.0.1:{port};
         proxy_http_version 1.1;

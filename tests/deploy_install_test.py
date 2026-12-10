@@ -125,6 +125,10 @@ class HelperTests(unittest.TestCase):
         self.assertIn("X-Forwarded-For $remote_addr", nginx)
         self.assertIn('CF-Connecting-IP ""', nginx)
         self.assertNotIn("TLSv1.1", nginx)
+        backup_location = nginx.split("location ^~ /api/platform/backups/ {", 1)[1].split("    }", 1)[0]
+        for directive in ("client_max_body_size 8g;", "proxy_request_buffering off;", "proxy_buffering off;", "access_log off;", "proxy_set_header X-Forwarded-Proto $scheme;"):
+            self.assertIn(directive, backup_location)
+        self.assertIn("client_max_body_size 2m;", nginx)
         service = (self.root / "period-observer.service").read_text()
         self.assertIn("User=period-observer", service)
         self.assertIn("ProtectSystem=strict", service)
