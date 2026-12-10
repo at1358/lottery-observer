@@ -5,8 +5,9 @@ import {tmpdir} from 'node:os';
 import {randomBytes} from 'node:crypto';
 import {hashPassword} from '../../lib/password.mjs';
 import {migrateLinuxTenancy} from '../../lib/tenancy/migration.mjs';
-export async function legacyFixture(){
-  const directory=mkdtempSync(path.join(tmpdir(),'observer-tenancy-test-')),file=path.join(directory,'observer.sqlite');
+import {openTenantDatabase} from '../../lib/tenancy/database.mjs';
+export async function legacyFixture({parentDirectory=tmpdir()}={}){
+  const directory=mkdtempSync(path.join(parentDirectory,'observer-tenancy-test-')),file=path.join(directory,'observer.sqlite');
   const db=new DatabaseSync(file),time='2026-12-09T10:00:00.000Z';
   db.exec('CREATE TABLE _schema_migrations(name TEXT PRIMARY KEY,applied_at TEXT NOT NULL)');
   for(const name of readdirSync(new URL('../../drizzle/',import.meta.url)).filter(n=>/^\d+.*\.sql$/.test(n)).sort()){
@@ -33,8 +34,8 @@ export async function legacyFixture(){
 }
 export async function tenantFixture(){
   const fixture=await legacyFixture();fixture.db.close();
-  fixture.migration=migrateLinuxTenancy({databasePath:fixture.file,backupDirectory:path.join(fixture.directory,'backups'),promoteUser:'admin',backupPassphrase:fixture.password,dryRun:false});
-  fixture.db=new DatabaseSync(fixture.file);fixture.db.exec('PRAGMA foreign_keys=ON; PRAGMA busy_timeout=5000');
+  fixture.migration=await migrateLinuxTenancy({databasePath:fixture.file,backupDirectory:path.join(fixture.directory,'backups'),promoteUser:'admin',backupPassphrase:fixture.password,dryRun:false});
+  fixture.db=openTenantDatabase(fixture.file);
   fixture.close=()=>{fixture.db.close();rmSync(fixture.directory,{recursive:true,force:true});};
   fixture.session=(userId,mode='tenant_read',tenant=null)=>{
     const token=randomBytes(32).toString('hex');fixture.db.prepare('INSERT INTO app_sessions(token_hash,user_id,expires_at,created_at,auth_revision,view_mode,active_tenant_id) VALUES(?,?,?,?,1,?,?)').run(token,userId,'2099-01-01T00:00:00.000Z',new Date().toISOString(),mode,tenant);return token;

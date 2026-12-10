@@ -24,7 +24,7 @@ test('an already-open legacy connection also refuses data immediately after an o
     const f=await legacyFixture();f.db.close();process.env.DATA_DIR=f.directory;
     const {env}=await import(${JSON.stringify(new URL('../lib/runtime-node.mjs',import.meta.url).href)});
     await env.DB.prepare('SELECT id FROM sources').all();
-    migrateLinuxTenancy({databasePath:f.file,backupDirectory:f.directory,promoteUser:'admin',backupPassphrase:f.password,dryRun:false});
+    await migrateLinuxTenancy({databasePath:f.file,backupDirectory:f.directory,promoteUser:'admin',backupPassphrase:f.password,dryRun:false});
     try{await env.DB.prepare('SELECT * FROM sources').all();process.exitCode=2;}catch(e){if(e.status!==503)throw e;console.log('blocked-cached');}finally{f.close();}`;
   const result=spawnSync(process.execPath,['--input-type=module','-e',code],{encoding:'utf8'});
   assert.equal(result.status,0,result.stderr);assert.match(result.stdout,/blocked-cached/);
