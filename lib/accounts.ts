@@ -50,5 +50,5 @@ export async function updateUser(input:any){const actor=await requirePrincipal(f
 export async function changePassword(input:any){const actor=await requirePrincipal(),target=input.id||actor.id;if(target!==actor.id&&actor.role!=='admin')forbidden();if(actor.bootstrap)throw Error('请先创建主管理员账号');const [user]=await list('SELECT password_hash FROM app_users WHERE id=?',target);if(!user)throw Error('账号不存在');if(target===actor.id)await consume('password:'+actor.id,8);if(target===actor.id&&!await verifyPassword(input.currentPassword,user.password_hash))throw Error('当前密码不正确');passwordPolicy(input.password);const hash=await hashPassword(input.password);await db().batch([stmt('UPDATE app_users SET password_hash=? WHERE id=?',hash,target),stmt('DELETE FROM app_sessions WHERE user_id=?',target)]);return {saved:true,reauthenticate:target===actor.id};}
 export async function authorizeService(request:Request){
  if(standalone()){if(config.COLLECTOR_SERVICE_TOKEN&&equal(request.headers.get('authorization')||'','Bearer '+config.COLLECTOR_SERVICE_TOKEN))return;await requirePrincipal(false,true);}
- else if(await getChatGPTUser())await requirePrincipal(false,true);
+ else{if(!await getChatGPTUser())forbidden('请先登录',401);await requirePrincipal(false,true);}
 }
