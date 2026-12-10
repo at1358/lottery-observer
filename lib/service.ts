@@ -1,5 +1,8 @@
 import {scheduledCostLedger} from './cost-ledger-service';
 import { env } from 'cloudflare:workers';
+import {db,list,run,batches,stmt} from './db';
+import {requestExternal,openExternalSocket} from './external-network';
+import {requireTenantPoint} from './tenant-access';
 import {evaluate, statistics, parsePrediction, splitPeriods, inferKind, validateDraw, parseMacauSocket, KINDS} from './domain.mjs';
 import {resolveModule} from './content-resolver.mjs';
 import {resolveNavigationSource} from './source-resolver.mjs';
@@ -31,11 +34,6 @@ import {refreshProbabilityForecasts,probabilityForecastState} from './probabilit
 const now=()=>new Date().toISOString();
 const id=()=>crypto.randomUUID();
 const plannedLabel=(value:string)=>new Date(value).toLocaleString('zh-CN',{timeZone:'Asia/Shanghai',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false})+'（北京时间）';
-function db(){if(!env.DB)throw Error('数据库尚未连接');return env.DB;}
-async function list(sql:string,...args:any[]){return (await db().prepare(sql).bind(...args).all()).results as any[];}
-async function run(sql:string,...args:any[]){return db().prepare(sql).bind(...args).run();}
-async function batches(statements:any[]){for(let i=0;i<statements.length;i+=80)await db().batch(statements.slice(i,i+80));}
-function stmt(sql:string,...args:any[]){return db().prepare(sql).bind(...args);}
 export async function getSetting(key:string,fallback:any={}){const [r]=await list('SELECT value FROM settings WHERE key=?',key);return r?JSON.parse(r.value):fallback;}
 export async function putSetting(key:string,value:any){await run('INSERT INTO settings(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value',key,JSON.stringify(value));}
 async function log(name:string,status:string,message:string,count=0,sourceId:string|null=null){await run('INSERT INTO jobs(id,source_id,name,status,message,count,created_at) SELECT ?,?,?,?,?,?,? WHERE ? IS NULL OR EXISTS(SELECT 1 FROM sources WHERE id=?)',id(),sourceId,name,status,message,count,now(),sourceId,sourceId);}
@@ -58,10 +56,10 @@ export function checkUrl(value:string){
  if(h==='localhost'||h.endsWith('.localhost')||h.endsWith('.local')||h.endsWith('.internal')||h==='metadata.google.internal'||h.includes(':')||/^\d+(?:\.\d+){3}$/.test(h)||!h.includes('.'))throw Object.assign(Error('请使用公开网站域名，不支持内部地址或 IP 地址'),{code:'UNSAFE_SOURCE_URL'});
  return u;
 }
-async function download(url:string,strictOrigin=false,referer?:string,exposeRedirect=false,transport?:{method:string,body:string}){
+async function download(url:string,strictOrigin=false,referer?:string,exposeRedirect=false,transport?:{method:string,body:string},purpose='collector'){
  let u=checkUrl(url);
  for(let hop=0;hop<5;hop++){
-  const response=await fetch(u.href,{redirect:'manual',signal:AbortSignal.timeout(18000),...(transport?{method:'POST',body:transport.body}:{}),headers:{'User-Agent':'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36','Accept':'text/html,application/xhtml+xml,application/json;q=0.9,*/*;q=0.8','Accept-Language':'zh-CN,zh;q=0.9','Cache-Control':'no-cache','Referer':referer||u.origin+'/',...(transport?{'Content-Type':'application/x-www-form-urlencoded','Origin':new URL(referer||url).origin}:{})}});
+  const response=await requestExternal(u.href,{redirect:'manual',signal:AbortSignal.timeout(18000),...(transport?{method:'POST',body:transport.body}:{}),headers:{'User-Agent':'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36','Accept':'text/html,application/xhtml+xml,application/json;q=0.9,*/*;q=0.8','Accept-Language':'zh-CN,zh;q=0.9','Cache-Control':'no-cache','Referer':referer||u.origin+'/',...(transport?{'Content-Type':'application/x-www-form-urlencoded','Origin':new URL(referer||url).origin}:{})}},purpose).catch(error=>{if(error?.code==='RESPONSE_TOO_LARGE')throw Error(sourceBodyLimit(u.href)===1200000?'网页超过 1.2 MB，请缩小采集范围或使用接口':'公开正文脚本超过 3 MB，请缩小采集范围或使用接口');throw error;});
   if(response.status>=300&&response.status<400){const location=response.headers.get('location');if(!location)throw Error('跳转地址为空');let next;try{next=checkUrl(new URL(location,u).href);}catch(error){if(exposeRedirect)throw Object.assign(Error('入口跳转地址不受支持，已阻止访问；'+(error as Error).message),{code:'ENTRY_REDIRECT_UNSUPPORTED'});throw error;}if(exposeRedirect)return {text:'',url:u.href,redirectUrl:next.href,redirectRequest:[307,308].includes(response.status)?transport:undefined};if(strictOrigin&&next.origin!==new URL(url).origin){const error:any=Error('来源对服务器请求返回跨站跳转，已停止本次采集；浏览器可能仍可访问，已有留档资料可以继续复核');error.code='UNRELATED_REDIRECT';throw error;}u=next;continue;}
   if(!response.ok)throw sourceHttpError(response.status);
   const reader=response.body?.getReader();if(!reader)throw Error('网站没有返回内容');
@@ -86,6 +84,7 @@ async function sourceDownload(url:string,referer?:string){
 }
 export async function previewNumberReference(input:any){const year=validateReferenceYear(input.year);checkUrl(input.url);return collectReference({url:input.url,year},(url:string)=>download(url));}
 export async function previewSource(s:any){
+ requireTenantPoint('sources.run');
  const sample=s.text||s.sample||'';
  const kindHint=/半头/.test(s.name+' '+sample)&&['自动识别','杀头','头数'].includes(s.kind)?inferKind(s.name+' '+sample):s.kind;
  let extracted:any,lastError:any;
@@ -201,6 +200,7 @@ export async function crawlBatchSource(input:any){
  return crawl(source.id,undefined,{preserveSchedule:true,requiredIssue:period?.issue});
 }
 export async function crawl(sourceId:string,text?:string,options:any={}){
+ requireTenantPoint('sources.run');
  const [s]=await list('SELECT * FROM sources WHERE id=? AND deleted_batch IS NULL',sourceId);if(!s)throw Error('找不到该来源');
  try{
   if(options.automatic&&!collectionWindowOpen(Date.now(),s.cutoff_time||'21:30'))throw Error('已到自动采集停止时间，本日不再采集');
@@ -231,10 +231,11 @@ export async function saveDraw(input:any,provenance='手动录入',allowUnknownT
 }
 const pathValue=(obj:any,path:string)=>path?path.split('.').reduce((a,k)=>a?.[k],obj):obj;
 export async function syncDraws(){
+ requireTenantPoint('draws.run');
  const c=await getSetting('drawSource');if(!c.url)throw Error('请先设置可信的开奖数据接口');
  try{
   if(c.adapter==='macau-live')return await syncMacauSocket(c);
-  const {text}=await download(c.url);let data;try{data=JSON.parse(text);}catch{throw Error('开奖源必须返回 JSON；请提供网页背后的开奖接口，或手动录入结果');}
+  const {text}=await download(c.url,false,undefined,false,undefined,'draw-json');let data;try{data=JSON.parse(text);}catch{throw Error('开奖源必须返回 JSON；请提供网页背后的开奖接口，或手动录入结果');}
   const root=pathValue(data,c.root||'');const rows=Array.isArray(root)?root:[root];if(rows.length>366)throw Error('一次最多同步 366 期');
   // Validate the entire response before writing; malformed feeds never become partial truth.
   const validated=rows.map(row=>validateDraw({year:Number(pathValue(row,c.yearField||'year')),issue:String(pathValue(row,c.issueField||'issue')),number:Number(pathValue(row,c.numberField||'number')),zodiac:pathValue(row,c.zodiacField||'zodiac')||null,element:pathValue(row,c.elementField||'element')||null,drawnAt:pathValue(row,c.timeField||'drawn_at'),numbers:pathValue(row,c.numbersField||'numbers'),zodiacs:pathValue(row,c.zodiacsField||'zodiacs'),drawDate:pathValue(row,c.dateField||'drawDate')}));
@@ -244,9 +245,10 @@ export async function syncDraws(){
  }catch(e:any){await putSetting('drawSync',{lastRun:now(),error:e.message});await log('开奖同步','error',e.message);throw e;}
 }
 export async function syncHistory(year?:number,explicitUrl?:string){
+ requireTenantPoint('draws.run');
  const config=await getSetting('historySource',DEFAULT_HISTORY),selected=Number(year||config.year),url=explicitUrl||historyUrl(config,selected);checkUrl(url);validateReferenceYear(selected);
  try{
-  const data=await download(url,true,'https://mvqx1n.dlxyzw.com:1734/');const rows=parseHistory(data.text,selected);let changed=0;
+  const data=await download(url,true,'https://mvqx1n.dlxyzw.com:1734/',false,undefined,'draw-json');const rows=parseHistory(data.text,selected);let changed=0;
   const existing=new Map((await list('SELECT * FROM draws WHERE year=?',selected)).map(d=>[d.issue,d])),commands=[];
   for(const row of rows){
    const before=existing.get(row.issue),numbers=JSON.stringify(row.numbers),zodiacs=JSON.stringify(row.zodiacs);
@@ -381,10 +383,8 @@ async function syncMacauSocket(config:any){
  const frame=await download(config.frameUrl||'https://tbjl.sxhwqc.com:2025/am.html');
  const match=frame.text.match(/(?:let|const|var)\s+serverUrl\s*=\s*['"](wss:\/\/[^'"]+)['"]/g)?.filter(s=>!s.includes('webapi.'));
  const last=match?.at(-1)?.match(/['"](wss:\/\/[^'"]+)['"]/)?.[1];if(!last)throw Error('开奖页面的推送地址已变更，需要重新适配');
- const socketUrl=checkUrl(last.replace(/^wss:/,'https:'));
- let socket:any;
- if((env as any).openWebSocket){socket=(env as any).openWebSocket(last);await new Promise<void>((resolve,reject)=>{const timeout=setTimeout(()=>{socket.close();reject(Error('连接开奖推送超时'));},15000);socket.addEventListener('open',()=>{clearTimeout(timeout);resolve();},{once:true});socket.addEventListener('error',()=>{clearTimeout(timeout);reject(Error('开奖推送连接失败'));},{once:true});});}
- else{const response=await fetch(socketUrl.href,{headers:{Upgrade:'websocket'},signal:AbortSignal.timeout(15000)});socket=response.webSocket;if(!socket)throw Error('开奖推送连接失败：HTTP '+response.status);socket.accept();}
+ checkUrl(last.replace(/^wss:/,'https:'));
+ const socket:any=await openExternalSocket(last);
  const draw:any=await new Promise((resolve,reject)=>{
   const timeout=setTimeout(()=>{socket.close();reject(Error('等待完整开奖推送超时'));},15000);
   const done=(error:any,value?:any)=>{clearTimeout(timeout);socket.close(1000);error?reject(error):resolve(value);};

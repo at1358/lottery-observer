@@ -123,7 +123,7 @@ test('validated address is pinned, TLS verification stays on and redirects are r
     };return request;
   };
   await assert.rejects(safeFetcher({lookup,connect})('https://example.com'),e=>e.code==='SSRF_BLOCKED');
-  assert.equal(connections.length,1);assert.equal(connections[0].addresses[0].address,'93.184.216.34');assert.equal(connections[0].options.rejectUnauthorized,true);assert.equal(connections[0].options.servername,'example.com');
+  assert.equal(connections.length,1);assert.equal(connections[0].addresses[0].address,'93.184.216.34');assert.equal(connections[0].options.rejectUnauthorized,true);assert.equal(connections[0].options.servername,'example.com');assert.equal(connections[0].options.agent,false);
 });
 test('HTTPS gate rejects HTTP configuration and untrusted forwarding; configured local proxy is explicit',()=>{
   const request=new Request('http://localhost/login',{headers:{'x-forwarded-proto':'https','x-forwarded-host':'observer.example.com'}}),settings={publicOrigin:'https://observer.example.com'};
@@ -131,5 +131,18 @@ test('HTTPS gate rejects HTTP configuration and untrusted forwarding; configured
   assert.throws(()=>requireTenantHttps(request,settings),e=>e.status===403);
   assert.throws(()=>requireTenantHttps(request,{...settings,trustedProxy:true,remoteAddress:'8.8.8.8'}),e=>e.status===403);
   requireTenantHttps(request,{...settings,trustedProxy:true,remoteAddress:'127.0.0.1'});
-  requireTenantHttps(new Request('https://observer.example.com/login'),settings);
+  requireTenantHttps(new Request('https://observer.example.com/login'),{...settings,tlsVerified:true});
+});
+test('collector form POST keeps manual redirects and response/body limits in the unified requester',async()=>{
+ let connections=0;
+ const connect=(_url,options,callback)=>{
+  connections++;const request=new EventEmitter();request.destroy=()=>{};request.end=body=>{
+   assert.equal(options.method,'POST');assert.equal(body,'name=one');
+   const incoming=Readable.from([Buffer.from('large-body')]);incoming.statusCode=302;incoming.headers={location:'https://next.example.com'};queueMicrotask(()=>callback(incoming));
+  };return request;
+ };
+ const fetcher=safeFetcher({lookup,connect});
+ const response=await fetcher('https://example.com',{method:'POST',body:'name=one',redirect:'manual'});assert.equal(response.status,302);assert.equal(connections,1);
+ await assert.rejects(fetcher('https://example.com',{method:'POST',body:'name=one',maxBytes:4}),e=>e.code==='RESPONSE_TOO_LARGE');
+ await assert.rejects(fetcher('https://example.com',{method:'POST',body:'x'.repeat(1_500_001)}),e=>e.code==='SSRF_BLOCKED');assert.equal(connections,2);
 });

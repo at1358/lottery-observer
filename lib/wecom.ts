@@ -1,8 +1,10 @@
 import {list,run} from './db';
+import {requestExternal} from './external-network';
+const robotTransport=(url:string,options:RequestInit)=>requestExternal(url,options,'webhook');
 import {DEFAULT_PUSH,validateWebhook,drawMessage,pushEligibility,postWecom,knownDrawDate,needsDrawRefresh} from './wecom-push.mjs';
 import {DEFAULT_DRAW_SCHEDULE} from './collection-deadline.mjs';
 const now=()=>new Date().toISOString();
-export async function sendRobotContent(content:string){const config=await setting('wecomPush');if(!config.webhook)throw Error('请先配置企业微信群机器人 Webhook');return postWecom(config.webhook,content);}
+export async function sendRobotContent(content:string){const config=await setting('wecomPush');if(!config.webhook)throw Error('请先配置企业微信群机器人 Webhook');return postWecom(config.webhook,content,robotTransport);}
 async function setting(key:string,fallback:any={}){const [row]=await list('SELECT value FROM settings WHERE key=?',key);return row?JSON.parse(row.value):fallback;}
 async function store(key:string,value:any){await run('INSERT INTO settings(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value',key,JSON.stringify(value));}
 async function audit(status:string,message:string){await run('INSERT INTO jobs(id,name,status,message,count,created_at) VALUES(?,?,?,?,?,?)',crypto.randomUUID(),'企业微信推送',status,message,status==='success'?1:0,now());}
@@ -36,7 +38,7 @@ export async function testPush(){
  const key='wecomTestLease',stamp=Date.now(),value=String(stamp+60000);
  const claimed=await run('INSERT INTO settings(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value WHERE CAST(settings.value AS INTEGER)<=?',key,value,stamp);
  if(!claimed.meta.changes)throw Error('测试消息每分钟最多发送一次，请稍后再试');
- try{await postWecom(config.webhook,'期数采集台：企业微信群推送连接测试成功。');await audit('success','连接测试消息已发送');return {sent:true};}
+ try{await postWecom(config.webhook,'期数采集台：企业微信群推送连接测试成功。',robotTransport);await audit('success','连接测试消息已发送');return {sent:true};}
  catch(e:any){await audit('error',e.message);throw e;}
 }
 export async function sendLatestDraw(manual=false){
@@ -49,6 +51,6 @@ export async function sendLatestDraw(manual=false){
  const claimed=stored?await run('UPDATE settings SET value=? WHERE key=? AND value=?',serialized,key,stored.value):await run('INSERT OR IGNORE INTO settings(key,value) VALUES(?,?)',key,serialized);
  if(!claimed.meta.changes)return {skipped:true,reason:'已有推送任务执行中'};
  try{
-  await postWecom(config.webhook,drawMessage(draw));const result={...value,status:'sent',sentAt:now(),retryAt:null,error:null};await store(key,result);await store('wecomPushState',result);await audit('success',`${draw.year} 年第 ${draw.issue} 期完整开奖结果已推送`);return {sent:true,issue:draw.issue};
+  await postWecom(config.webhook,drawMessage(draw),robotTransport);const result={...value,status:'sent',sentAt:now(),retryAt:null,error:null};await store(key,result);await store('wecomPushState',result);await audit('success',`${draw.year} 年第 ${draw.issue} 期完整开奖结果已推送`);return {sent:true,issue:draw.issue};
  }catch(e:any){const result={...value,status:'failed',error:e.message};await store(key,result);await store('wecomPushState',result);await audit('error',`${draw.year} 年第 ${draw.issue} 期：${e.message}`);if(manual)throw e;return {failed:true,error:e.message};}
 }

@@ -96,3 +96,4 @@ globalThis.fetch=async(input,options)=>{
  await new Promise(resolve=>setTimeout(resolve,80));
  return Response.json(url.searchParams.get('key')==='qa-only-robot-failure'?{errcode:93000,errmsg:'test fixture rejected'}:{errcode:0,errmsg:'ok'});
 };
+await import('./pinned-http-transport.mjs');

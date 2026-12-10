@@ -4,11 +4,17 @@ import {spawnSync} from 'node:child_process';
 import path from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {tenantFixture} from './fixtures/tenant-database.mjs';
-import {checkTenantSources,checkTenantBoundaries} from '../scripts/check-tenant-boundaries.mjs';
+import {checkTenantSources,checkTenantBoundaries,unscopedPrivateAliases} from '../scripts/check-tenant-boundaries.mjs';
 test('static boundary guard rejects unscoped private queries and new raw SQL outside data repositories',()=>{
   assert.deepEqual(checkTenantBoundaries(),[]);
   assert.equal(checkTenantSources({'store.mjs':"db.prepare('SELECT * FROM sources WHERE id=?')"}).length,1);
   assert.equal(checkTenantSources({'business.mjs':"db.prepare('SELECT * FROM sources WHERE tenant_id=?')"}).length,1);
+});
+test('boundary lint detects an unscoped JOIN side or nested alias even if another alias is tenant-scoped',()=>{
+ assert.deepEqual(unscopedPrivateAliases('SELECT p.id FROM predictions p JOIN sources s ON s.id=p.source_id WHERE p.tenant_id=?'),['s']);
+ assert.deepEqual(unscopedPrivateAliases('SELECT p.id FROM predictions p WHERE p.tenant_id=? AND EXISTS(SELECT 1 FROM sources s WHERE s.id=p.source_id)'),['s']);
+ assert.deepEqual(unscopedPrivateAliases('SELECT p.id FROM predictions p JOIN sources s ON s.id=p.source_id WHERE p.tenant_id=? AND s.tenant_id=?'),[]);
+ assert.ok(checkTenantSources({'store.mjs':"db.prepare('SELECT p.id FROM predictions p JOIN sources s ON p.source_id=s.id WHERE p.tenant_id=?')"}).length);
 });
 test('legacy Node adapter refuses migrated databases before any legacy SQL can read tenant data',async()=>{
   const f=await tenantFixture();try{

@@ -1,9 +1,21 @@
 import {readFileSync,readdirSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
 import ts from 'typescript';
+import {PRIVATE_TABLES} from '../lib/tenancy/tables.mjs';
+
+export function unscopedPrivateAliases(sql){
+ const found=[],reserved=new Set('WHERE ON JOIN LEFT RIGHT INNER OUTER GROUP ORDER LIMIT SET UNION RETURNING'.split(' '));
+ const pattern=new RegExp('\\b(?:FROM|JOIN|UPDATE)\\s+["`]?('+PRIVATE_TABLES.join('|')+')["`]?(?:\\s+(?:AS\\s+)?([a-z_][a-z0-9_]*))?','ig');
+ for(const match of sql.matchAll(pattern)){const alias=match[2]&&!reserved.has(match[2].toUpperCase())?match[2]:null;found.push({table:match[1],alias});}
+ const counts=new Map();for(const item of found)if(item.alias)counts.set(item.alias,(counts.get(item.alias)||0)+1);
+ return found.filter(item=>{
+  if(item.alias)return [...sql.matchAll(new RegExp('\\b'+item.alias+'\\.tenant_id\\s*=\\s*\\?','ig'))].length<counts.get(item.alias);
+  return found.length>1||!/\b(?:WHERE|AND)\s+tenant_id\s*=\s*\?/i.test(sql);
+ }).map(item=>item.alias||item.table);
+}
 
 // Migration, hashing and precheck are offline tools, never API repositories.
-const sqlModules=new Set(['context.mjs','store.mjs','platform-store.mjs','migration.mjs','database.mjs','precheck.mjs','table-hash.mjs']);
+const sqlModules=new Set(['context.mjs','store.mjs','platform-store.mjs','migration.mjs','database.mjs','precheck.mjs','table-hash.mjs','accounts.mjs','http-access.mjs']);
 export function checkTenantSources(sources){
   const errors=[];
   for(const [name,text] of Object.entries(sources)){
@@ -11,11 +23,11 @@ export function checkTenantSources(sources){
     const visit=node=>{
       if(ts.isCallExpression(node)&&ts.isPropertyAccessExpression(node.expression)&&['prepare','exec'].includes(node.expression.name.text)){
         if(!sqlModules.has(name))errors.push(`${name}:SQL只能在登记的数据层内使用`);
-        if(name==='store.mjs'&&node.expression.name.text==='prepare'){
-          const sql=node.arguments[0]?.getText(file)||'';
+        if(['store.mjs','http-access.mjs'].includes(name)&&node.expression.name.text==='prepare'){
+          const arg=node.arguments[0],sql=arg&&(ts.isStringLiteral(arg)||ts.isNoSubstitutionTemplateLiteral(arg))?arg.text:arg?.getText(file)||'';
           const schema=/PRAGMA table_info/.test(sql);
-          const tenantScoped=/WHERE tenant_id\s*=\s*\?/.test(sql)||/INSERT INTO.+\(tenant_id,/.test(sql);
-          if(!schema&&!tenantScoped)errors.push(`${name}:私有表查询缺少tenant_id绑定`);
+          const tenantScoped=/WHERE (?:[a-z_]\w*\.)?tenant_id\s*=\s*\?/i.test(sql)||/INSERT INTO.+\(tenant_id,/.test(sql);
+          if(!schema&&(!tenantScoped||unscopedPrivateAliases(sql).length))errors.push(`${name}:私有表或JOIN/子查询别名缺少tenant_id绑定`);
         }
       }
       if(ts.isImportDeclaration(node)&&/node:sqlite/.test(node.moduleSpecifier.getText(file))&&name!=='database.mjs')errors.push(`${name}:禁止绕过统一数据库入口`);
@@ -27,8 +39,19 @@ export function checkTenantSources(sources){
 export function checkTenantBoundaries(){
   const directory=new URL('../lib/tenancy/',import.meta.url);
   const sources=Object.fromEntries(readdirSync(directory).filter(f=>f.endsWith('.mjs')).map(name=>[name,readFileSync(new URL(name,directory),'utf8')]));
-  return checkTenantSources(sources);
+  const errors=checkTenantSources(sources);
+  const businessDir=new URL('../lib/',import.meta.url);
+  for(const name of readdirSync(businessDir).filter(f=>f.endsWith('-service.ts')||['manage.ts','plan-lifecycle.ts','wecom.ts','backup.ts','service.ts'].includes(f))){
+    const text=readFileSync(new URL(name,businessDir),'utf8');
+    const file=ts.createSourceFile(name,text,ts.ScriptTarget.Latest,true,ts.ScriptKind.TS);
+    const visit=node=>{
+      if(ts.isCallExpression(node)&&ts.isPropertyAccessExpression(node.expression)&&['prepare','exec'].includes(node.expression.name.text))errors.push(`${name}:业务服务必须经由统一db层`);
+      if(ts.isImportDeclaration(node)&&/node:sqlite|runtime-node|tenancy\/database/.test(node.moduleSpecifier.text))errors.push(`${name}:业务服务绕过租户适配器`);
+      ts.forEachChild(node,visit);
+    };visit(file);
+  }
+  return errors;
 }
 if(process.argv[1]===fileURLToPath(import.meta.url)){
-  const errors=checkTenantBoundaries();if(errors.length){console.error(errors.join('\n'));process.exitCode=1;}else console.log('PASS: Linux tenancy repository boundaries (legacy adapter remains blocked for upgraded databases)');
+  const errors=checkTenantBoundaries();if(errors.length){console.error(errors.join('\n'));process.exitCode=1;}else console.log('PASS: tenant repositories and ALL business services use the scoped database boundary');
 }

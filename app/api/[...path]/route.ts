@@ -15,6 +15,7 @@ import {readSourceDefinitions} from '../../../lib/source-definition-service';
 import {readSourceAlerts,previewSourceAlert,saveSourceAlert,archiveSourceAlert,sendSourceAlert} from '../../../lib/source-alert-service';
 import {readCustomMaterials,saveCustomMaterial,refreshCustomMaterial,saveCustomMaterialSchedule,scheduledCustomMaterials} from '../../../lib/custom-material-service';
 import {readSimulations,saveSimulation,refreshSimulation,saveSimulationSelection,simulationCandidates,scheduledSimulations} from '../../../lib/simulation-service';
+import {withApiAccess,tenantRuntime} from '../../../lib/tenant-access';
 export const dynamic='force-dynamic';
 async function handle(request:Request,context:any){
  const url=new URL(request.url);const path=url.pathname.replace(/^\/api\//,'');
@@ -22,8 +23,10 @@ async function handle(request:Request,context:any){
   // /tick is a shared updater behind this owner-private Site's platform access boundary.
   // All browser data and mutations additionally require visitor identity.
   const publicAuth=['auth/login','auth/bootstrap','auth/logout'];
-  if(['tick','service'].includes(path))await account.authorizeService(request);
-  else if(!publicAuth.includes(path))await account.requirePrincipal(request.method!=='GET'&&path!=='account/password',path.startsWith('users')||path==='settings'||path==='backup'||path==='trash/purge'||(path.startsWith('number-reference')||path.startsWith('wecom/')||path.startsWith('source-alerts/'))&&request.method!=='GET');
+  if(!tenantRuntime()){
+   if(['tick','service'].includes(path))await account.authorizeService(request);
+   else if(!publicAuth.includes(path))await account.requirePrincipal(request.method!=='GET'&&path!=='account/password',path.startsWith('users')||path==='settings'||path==='backup'||path==='trash/purge'||(path.startsWith('number-reference')||path.startsWith('wecom/')||path.startsWith('source-alerts/'))&&request.method!=='GET');
+  }
   if(request.method==='GET'){
    if(path==='state')return Response.json(await svc.state(url.searchParams),{headers:{'Cache-Control':'no-store'}});
    if(path==='wecom')return Response.json(await pushState(),{headers:{'Cache-Control':'no-store'}});
@@ -45,7 +48,7 @@ async function handle(request:Request,context:any){
    }
    return Response.json({error:'接口不存在'},{status:404});
   }
-  const origin=request.headers.get('origin');if(origin&&origin!==url.origin)return Response.json({error:'请求来源不匹配'},{status:403});
+  const origin=request.headers.get('origin');if(!tenantRuntime()&&origin&&origin!==url.origin)return Response.json({error:'请求来源不匹配'},{status:403});
   if(Number(request.headers.get('content-length')||0)>1500000)return Response.json({error:'输入内容过大'},{status:413});
   const body:any=await request.json();let result:any;
   switch(path){
@@ -81,7 +84,7 @@ async function handle(request:Request,context:any){
    case 'source-alerts/send':result=await sendSourceAlert(body);break;
    case 'combinations/delete':result=await deletePlan('combination',body);break;
    case 'simulations/delete':result=await deletePlan('simulation',body);break;
-   case 'combinations/save':{const actor=await account.requirePrincipal(true);result=await saveCombination(body,actor.role==='admin');break;}
+   case 'combinations/save':{const actor=await account.requirePrincipal(true);result=await saveCombination(body,actor.canManagePush??actor.role==='admin');break;}
    case 'combinations/preview':result=await previewCombination(body);break;
    case 'combinations/recalculate':result=await recalculateCombinationHistory(body);break;
    case 'combinations/calculate':result=await calculateCombination(body);break;
@@ -146,4 +149,5 @@ async function handle(request:Request,context:any){
   return Response.json(result,{headers:{'Cache-Control':'no-store'}});
  }catch(e:any){return Response.json({error:e.message||'操作失败'},{status:e.status||400});}
 }
-export const GET=handle;export const POST=handle;
+const authorized=(request:Request,context:Parameters<typeof handle>[1])=>withApiAccess(request,()=>handle(request,context));
+export const GET=authorized;export const POST=authorized;
