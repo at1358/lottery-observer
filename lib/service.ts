@@ -2,7 +2,7 @@ import {scheduledCostLedger} from './cost-ledger-service';
 import { env } from 'cloudflare:workers';
 import {db,list,run,batches,stmt} from './db';
 import {requestExternal,openExternalSocket} from './external-network';
-import {requireTenantPoint} from './tenant-access';
+import {requireTenantPoint,tickPhase,tickShouldYield,tickCheckpoint} from './tenant-access';
 import {evaluate, statistics, parsePrediction, splitPeriods, inferKind, validateDraw, parseMacauSocket, KINDS} from './domain.mjs';
 import {resolveModule} from './content-resolver.mjs';
 import {resolveNavigationSource} from './source-resolver.mjs';
@@ -57,8 +57,10 @@ export function checkUrl(value:string){
  return u;
 }
 async function download(url:string,strictOrigin=false,referer?:string,exposeRedirect=false,transport?:{method:string,body:string},purpose='collector'){
+ tickCheckpoint();
  let u=checkUrl(url);
  for(let hop=0;hop<5;hop++){
+  tickCheckpoint();
   const response=await requestExternal(u.href,{redirect:'manual',signal:AbortSignal.timeout(18000),...(transport?{method:'POST',body:transport.body}:{}),headers:{'User-Agent':'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36','Accept':'text/html,application/xhtml+xml,application/json;q=0.9,*/*;q=0.8','Accept-Language':'zh-CN,zh;q=0.9','Cache-Control':'no-cache','Referer':referer||u.origin+'/',...(transport?{'Content-Type':'application/x-www-form-urlencoded','Origin':new URL(referer||url).origin}:{})}},purpose).catch(error=>{if(error?.code==='RESPONSE_TOO_LARGE')throw Error(sourceBodyLimit(u.href)===1200000?'网页超过 1.2 MB，请缩小采集范围或使用接口':'公开正文脚本超过 3 MB，请缩小采集范围或使用接口');throw error;});
   if(response.status>=300&&response.status<400){const location=response.headers.get('location');if(!location)throw Error('跳转地址为空');let next;try{next=checkUrl(new URL(location,u).href);}catch(error){if(exposeRedirect)throw Object.assign(Error('入口跳转地址不受支持，已阻止访问；'+(error as Error).message),{code:'ENTRY_REDIRECT_UNSUPPORTED'});throw error;}if(exposeRedirect)return {text:'',url:u.href,redirectUrl:next.href,redirectRequest:[307,308].includes(response.status)?transport:undefined};if(strictOrigin&&next.origin!==new URL(url).origin){const error:any=Error('来源对服务器请求返回跨站跳转，已停止本次采集；浏览器可能仍可访问，已有留档资料可以继续复核');error.code='UNRELATED_REDIRECT';throw error;}u=next;continue;}
   if(!response.ok)throw sourceHttpError(response.status);
@@ -205,6 +207,7 @@ export async function crawl(sourceId:string,text?:string,options:any={}){
  try{
   if(options.automatic&&!collectionWindowOpen(Date.now(),s.cutoff_time||'21:30'))throw Error('已到自动采集停止时间，本日不再采集');
   const result=await previewSource({...s,text});
+  tickCheckpoint();
   s.kind=result.kind;
   const counts=await ingest(s,result.rows,!!text);
   if(!text)await storeSnapshot(s.id,result.html);
@@ -214,7 +217,7 @@ export async function crawl(sourceId:string,text?:string,options:any={}){
   if(result.navigation?.length)await run('INSERT INTO settings(key,value) SELECT ?,? WHERE EXISTS(SELECT 1 FROM sources WHERE id=? AND deleted_batch IS NULL) ON CONFLICT(key) DO UPDATE SET value=excluded.value','sourceNavigation:'+s.id,JSON.stringify({resolvedAt:now(),contentUrl:result.url,steps:result.navigation}),s.id);
   if(result.relocated)await log('正文自动定位','success',`${s.name}：已确认同一栏目并自动更新正文位置`,1,s.id);
   await log(s.name,'success',`新增 ${counts.inserted} 条，发现 ${counts.changed} 条内容变更${result.entryFallback?'；固定入口暂不可用，已使用上次核验的同栏目正文':''}`,counts.inserted,s.id);return counts;
- }catch(e:any){const defaults=await getSetting('collectionSchedule',DEFAULT_SCHEDULE),preserve=options.preserveSchedule&&(!s.enabled||!options.requiredIssue);await run('UPDATE sources SET last_run=?,next_run=CASE WHEN ? THEN next_run ELSE ? END,error=? WHERE id=?',now(),preserve?1:0,preserve?null:nextSourceCollection(s,defaults,true),e.message,s.id);await log(s.name,'error',e.message,0,s.id);throw e;}
+ }catch(e:any){tickCheckpoint();const defaults=await getSetting('collectionSchedule',DEFAULT_SCHEDULE),preserve=options.preserveSchedule&&(!s.enabled||!options.requiredIssue);await run('UPDATE sources SET last_run=?,next_run=CASE WHEN ? THEN next_run ELSE ? END,error=? WHERE id=?',now(),preserve?1:0,preserve?null:nextSourceCollection(s,defaults,true),e.message,s.id);await log(s.name,'error',e.message,0,s.id);throw e;}
 }
 export async function saveDraw(input:any,provenance='手动录入',allowUnknownTime=false,deferVerification=false){
  const d=validateDraw(input,allowUnknownTime);const drawnAt=d.drawnAt?new Date(d.drawnAt).toISOString():null;
@@ -302,7 +305,35 @@ export async function scheduledDrawUpdate(){
  if(!claimed.meta.changes)return {skipped:true,reason:'已有开奖同步任务执行中'};
  return dailyDrawUpdate();
 }
+async function collectDueSources(stamp:string){
+ let success=0,failed=0,yielded=false;
+ await finalizeCollections();
+ const collectionSchedule=await getSetting('collectionSchedule',DEFAULT_SCHEDULE),windowOpen=collectionWindowOpen(Date.parse(stamp)),due=collectionSchedule.enabled===false?[]:await list('SELECT * FROM sources WHERE deleted_batch IS NULL AND enabled=1 AND url<>\'\' AND (next_run IS NULL OR next_run<=?) ORDER BY next_run,id'+(windowOpen?' LIMIT 8':''),stamp);
+ const today=new Date(Date.now()+8*3600000).toISOString().slice(0,10),expected=Object.values(await getSetting('expectedDrawPeriods')) as any[],closed=new Set((await list('SELECT year,issue FROM draws')).map(d=>d.year+'-'+d.issue));
+ for(const s of due){
+  if(tickShouldYield()){yielded=true;break;}
+  if(!collectionWindowOpen(Date.now())||!collectionWindowOpen(Date.now(),s.cutoff_time||'21:30')){await run('UPDATE sources SET next_run=? WHERE id=? AND (next_run IS NULL OR next_run<=?)',nextCollectionDay(s,collectionSchedule),s.id,stamp);continue;}
+  const until=new Date(Date.now()+10*60000).toISOString(),lease=await run('UPDATE sources SET next_run=? WHERE id=? AND (next_run IS NULL OR next_run<=?)',until,s.id,stamp);if(!lease.meta.changes)continue;
+  const period=expected.filter(p=>p.year===s.year&&p.date===today&&!closed.has(p.year+'-'+p.issue)).sort((a,b)=>Number(a.issue)-Number(b.issue))[0];
+  try{await crawl(s.id,undefined,{requiredIssue:period?.issue,automatic:true});success++;}catch{if(tickShouldYield()){await run('UPDATE sources SET next_run=? WHERE id=? AND next_run=?',now(),s.id,until);yielded=true;break;}failed++;}
+ }
+ await finalizeCollections();const [remaining]=await list('SELECT COUNT(*) AS count FROM sources WHERE deleted_batch IS NULL AND enabled=1 AND url<>\'\' AND (next_run IS NULL OR next_run<=?)',now());
+ return {success,failed,remaining:collectionSchedule.enabled===false?0:remaining.count,yielded};
+}
+async function normalTick(){
+ await ensureRecommendationHistory();let success=0,failed=0;
+ for(const task of [scheduledCustomMaterials,refreshProbabilityForecasts,refreshStaleSimulationResults,scheduledSimulations,scheduledCostLedger,scheduledCombinations]){
+  if(tickShouldYield())break;try{const result:Record<string,unknown>=await task();success+=Number(result.checked||result.calculated||0);failed+=Number(result.failed)||0;}catch(error){if(tickShouldYield())break;throw error;}
+ }
+ const result=await collectDueSources(now());success+=result.success;failed+=result.failed;const yielded=result.yielded||tickShouldYield();
+ await putSetting('scheduler',{lastRun:now(),success,failed,remaining:result.remaining,yielded});await log('定时检查',failed?'error':'success',yielded?'本租户本轮预算已用完，剩余任务下轮继续':'本租户普通任务检查完成',success);
+ return {success,failed,remaining:(result.remaining||yielded)?Math.max(result.remaining,1):0,yielded};
+}
 export async function tick(){
+ const phase=tickPhase();
+ if(phase==='deadline'){await ensureRecommendationHistory();const cutoff=await finalizeCollections();return {success:0,failed:0,remaining:0,cutoffFailed:cutoff.failed};}
+ if(phase==='critical'){await finalizeCollections();const draw=await scheduledDrawUpdate();await refreshPendingPush(dailyDrawUpdate);const push=await sendLatestDraw(),alerts=await scheduledSourceAlerts();return {success:(draw.skipped?0:draw.errors.length?0:1)+(push.sent?1:0)+alerts.sent,failed:(draw.skipped?0:draw.errors.length)+(push.failed?1:0)+alerts.failed,remaining:0};}
+ if(phase==='normal')return normalTick();
  await ensureRecommendationHistory();
  const stamp=now();let success=0,failed=0;
  const drawResult:any=await scheduledDrawUpdate();if(!drawResult.skipped){success+=drawResult.errors.length?0:1;failed+=drawResult.errors.length;}
@@ -311,27 +342,15 @@ export async function tick(){
  await refreshPendingPush(dailyDrawUpdate);
  const pushResult:any=await sendLatestDraw();if(pushResult.sent)success++;if(pushResult.failed)failed++;
  await finalizeCollections();
- const collectionSchedule=await getSetting('collectionSchedule',DEFAULT_SCHEDULE);
- const windowOpen=collectionWindowOpen(Date.parse(stamp)),due=collectionSchedule.enabled===false?[]:await list('SELECT * FROM sources WHERE deleted_batch IS NULL AND enabled=1 AND url<>\'\' AND (next_run IS NULL OR next_run<=?) ORDER BY next_run'+(windowOpen?' LIMIT 8':''),stamp);
- const today=new Date(Date.now()+8*3600000).toISOString().slice(0,10),expected=Object.values(await getSetting('expectedDrawPeriods')) as any[],closed=new Set((await list('SELECT year,issue FROM draws')).map(d=>d.year+'-'+d.issue));
- for(const s of due){
-  if(!windowOpen||!collectionWindowOpen(Date.parse(stamp),s.cutoff_time||'21:30')){await run('UPDATE sources SET next_run=? WHERE id=? AND (next_run IS NULL OR next_run<=?)',nextCollectionDay(s,collectionSchedule),s.id,stamp);continue;}
-  // Atomic lease prevents simultaneous cloud/manual ticks from fetching the same source.
-  const lease=await run('UPDATE sources SET next_run=? WHERE id=? AND (next_run IS NULL OR next_run<=?)',new Date(Date.now()+10*60000).toISOString(),s.id,stamp);
-  if(!lease.meta.changes)continue;
-  const period=expected.filter(p=>p.year===s.year&&p.date===today&&!closed.has(p.year+'-'+p.issue)).sort((a,b)=>Number(a.issue)-Number(b.issue))[0];
-  try{await crawl(s.id,undefined,{requiredIssue:period?.issue,automatic:true});success++;}catch{failed++;}
- }
- await finalizeCollections();
- const [remaining]=await list('SELECT COUNT(*) AS count FROM sources WHERE deleted_batch IS NULL AND enabled=1 AND url<>\'\' AND (next_run IS NULL OR next_run<=?)',now());
+ const collected=await collectDueSources(stamp);success+=collected.success;failed+=collected.failed;
  const combinations=await scheduledCombinations();success+=combinations.calculated+combinations.pushed;failed+=combinations.failed;
  const simulationRepairs=await refreshStaleSimulationResults();failed+=simulationRepairs.failed;
  const simulations=await scheduledSimulations();success+=simulations.checked;failed+=simulations.failed;
  const costLedger=await scheduledCostLedger();failed+=costLedger.failed||0;
  const sourceAlerts=await scheduledSourceAlerts();success+=sourceAlerts.sent;failed+=sourceAlerts.failed;
- const pending=collectionSchedule.enabled===false?0:remaining.count;
+ const pending=collected.remaining;
  await putSetting('scheduler',{lastRun:now(),success,failed,remaining:pending});
- await log('定时检查',failed?'error':'success',collectionSchedule.enabled===false?'全站自动采集已暂停；开奖同步按原设置运行':`本批检查完成：成功 ${success}，失败 ${failed}，剩余到期栏目 ${pending}`,success);
+ await log('定时检查',failed?'error':'success',(await getSetting('collectionSchedule',DEFAULT_SCHEDULE)).enabled===false?'全站自动采集已暂停；开奖同步按原设置运行':`本批检查完成：成功 ${success}，失败 ${failed}，剩余到期栏目 ${pending}`,success);
  return {success,failed,remaining:pending,push:pushResult,combinations,customMaterials,simulations,simulationRepairs,sourceAlerts,costLedger,probabilityForecasts};
 }
 export async function recheckResults(input:any={}){

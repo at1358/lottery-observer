@@ -1,4 +1,5 @@
 import {list,run} from './db';
+import {tickCheckpoint} from './tenant-access';
 import {quickHistoryIssues} from './quick-combination.mjs';
 import {validateCombination,computeCombination,combinationMessage} from './combination.mjs';
 import {rulesWithReference} from './number-reference.mjs';
@@ -92,11 +93,12 @@ async function saveFailure(plan:any,errors:string[],collection:any[]=[],persist=
 async function refreshSources(plan:any,ids=sourceIds(plan),requiredIssue?:string,automatic=false){
  const {crawl}=await import('./service'),results=[];
  for(const id of ids){
+  tickCheckpoint();
   const [source]=await list('SELECT id,name,url,year FROM sources WHERE id=? AND deleted_batch IS NULL',id);
   if(!source?.url)continue;
   if(source.year!==plan.year){results.push({sourceId:id,name:source.name,status:'error',error:'栏目年份与组合年份不一致'});continue;}
   try{const counts=await crawl(id,undefined,{preserveSchedule:true,requiredIssue,automatic});results.push({sourceId:id,name:source.name,status:'success',...counts});}
-  catch(e:any){results.push({sourceId:id,name:source.name,status:'error',error:e.message});}
+  catch(e:any){tickCheckpoint();results.push({sourceId:id,name:source.name,status:'error',error:e.message});}
  }
  return results;
 }
@@ -122,6 +124,7 @@ async function execute(plan:any,input:any={},persist=true,refresh=true){
  const onlyMissing=input.onlyMissing||plan.calculation.refreshSources===false;
  const missing=before&&(!input.automatic||period?.date===beijingDate()&&!period?.drawn)?[...new Set<string>(before.trace.filter((t:any)=>t.error&&t.sourceId).map((t:any)=>t.sourceId))]:sourceIds(plan);
  const collection=refresh?await refreshSources(plan,onlyMissing?missing:sourceIds(plan),period?.issue||undefined,!!input.automatic):[];
+ tickCheckpoint();
  try{if(!period||!onlyMissing)period=await target(selectionPlan,input);}catch(e:any){if(e.code!=='NO_PERIOD')throw e;return recoveryState(plan,await saveFailure(plan,[e.message],collection,persist),persist);}
  if(input.automatic&&plan.targetMode==='common'){const current=await todayPeriod(plan);if(current.issue&&!current.drawn&&(!period.date||period.date<current.date||Number(period.issue)<Number(current.issue)))period=current;}
  const computed=await storedCalculation(plan,period);
@@ -193,6 +196,7 @@ async function resolvedPeriodDate(plan:any,runtime:any){
 }
 function canRecover(plan:any){return collectionWindowOpen()&&new Date(Date.now()+8*3600000).toISOString().slice(11,16)<plan.cutoff;}
 export async function pushCombination(input:any,manual=true){
+ tickCheckpoint();
  const plan=await findPlan(input.id);let result:any;
  let runtime=await setting(runtimeKey(plan.id)),last=runtime.lastResultId?await setting(runtime.lastResultId,null):null;
  const selected=input.resultId?await setting(input.resultId,null):null;
@@ -204,6 +208,7 @@ export async function pushCombination(input:any,manual=true){
   await execute(plan,{onlyMissing:true,automatic:!manual});input={...input,resultId:undefined};
  }
  try{result=await resultToSend(plan,input.resultId,manual);}catch(e:any){
+  tickCheckpoint();
   if(e.code==='INPUT_FAILED'&&canRecover(plan)&&recoveryDue(await setting(runtimeKey(plan.id)))){await execute(plan,{onlyMissing:true,automatic:!manual});try{result=await resultToSend(plan,undefined,manual);}catch(next:any){e=next;}}
   if(!result){
   if(e.code==='BAD_SELECTION'||manual&&!['NO_RESULT','INPUT_FAILED'].includes(e.code))throw e;
@@ -228,6 +233,7 @@ export async function pushCombination(input:any,manual=true){
 export async function scheduledCombinations(){
  const values=(await plans()).filter(p=>p.calculation.enabled||p.push.enabled),localTime=new Date(Date.now()+8*3600000).toISOString().slice(11,16);let calculated=0,pushed=0,blocked=0,failed=0;
  for(const plan of values.slice(0,50)){
+  tickCheckpoint();
   const runtime=await setting(runtimeKey(plan.id)),recovering=runtime.recoveryActive&&runtime.recoveryDate===beijingDate(),retryDue=recovering&&(!!runtime.nextRecoveryAt&&runtime.nextRecoveryAt<=stamp()||await resolvedPeriodDate(plan,runtime)),due=plan.calculation.enabled&&(!runtime.nextCalc||runtime.nextCalc<=stamp())&&(!recovering||retryDue),pushDue=plan.push.enabled&&localTime>=plan.push.time;
   if(!due&&!pushDue&&!retryDue)continue;
   const key='combinationLease:'+plan.id,at=Date.now(),lease=await run('INSERT INTO settings(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value WHERE CAST(settings.value AS INTEGER)<=?',key,String(at+10*60000),at);if(!lease.meta.changes)continue;
@@ -236,7 +242,7 @@ export async function scheduledCombinations(){
    else if((due||retryDue)&&calculated+blocked<6){
     try{const result=await execute(plan,{onlyMissing:recovering,automatic:true});if(result.periodDate!==beijingDate()||result.drawn){await updateRuntime(plan.id,{nextCalc:nextRecoveryAt(Date.now(),plan.cutoff)||tomorrow(plan),lastError:'已检查所选栏目最新资料，等待当天待开奖期数，不使用历史结果代替'});blocked++;}
      else{await updateRuntime(plan.id,{nextCalc:result.status==='complete'?nextCalculation(plan):nextRecoveryAt(Date.now(),plan.cutoff)||tomorrow(plan)});if(result.status==='complete')calculated++;else blocked++;}}
-    catch(e:any){blocked++;await updateRuntime(plan.id,{nextCalc:nextRecoveryAt(Date.now(),plan.cutoff)||tomorrow(plan),recoveryActive:true,recoveryDate:beijingDate(),nextRecoveryAt:nextRecoveryAt(Date.now(),plan.cutoff),lastError:e.message});}
+    catch(e:any){tickCheckpoint();blocked++;await updateRuntime(plan.id,{nextCalc:nextRecoveryAt(Date.now(),plan.cutoff)||tomorrow(plan),recoveryActive:true,recoveryDate:beijingDate(),nextRecoveryAt:nextRecoveryAt(Date.now(),plan.cutoff),lastError:e.message});}
    }
    if(pushDue&&pushed<4){const result=await pushCombination({id:plan.id},false);if(result.sent)pushed++;if(result.failed)failed++;}
   }finally{await run('UPDATE settings SET value=? WHERE key=?','0',key);}

@@ -18,8 +18,8 @@ test('individual deny overrides templates and all actions require view', () => {
   assert.throws(() => effectivePermissions([], {'user-management.create': 'allow'}), e => e.status === 403);
   assert.throws(() => effectivePermissions(['platform-audit.view']), e => e.status === 403);
 });
-test('all 57 setting families including forecast and tick leases are tenant scoped and missing feeds are disabled', () => {
-  assert.equal(FIXED_SETTINGS.length, 29); assert.equal(SETTING_PREFIXES.length, 28);
+test('all 59 setting families including forecast and phase tick leases are tenant scoped and missing feeds are disabled', () => {
+  assert.equal(FIXED_SETTINGS.length, 29); assert.equal(SETTING_PREFIXES.length, 30);
   for(const key of ['tenantTickLease','tenantTickState'])assert.equal(registeredSetting(key),true);
   assert.ok(registeredSetting('combinationPlan:example')); assert.equal(registeredSetting('arbitrary'), false);
   for (const key of ['historySource', 'drawSource', 'drawSchedule', 'collectionSchedule', 'customMaterialSchedule', 'wecomPush','probabilityForecastSchedule']) assert.equal(emptyTenantSetting(key).enabled, false);

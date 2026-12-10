@@ -11,7 +11,7 @@ function reason(file,name,node){
  if(['database','accounts','access'].includes(name))return '统一连接/无租户结果的访问器；每次业务执行重新核验上下文和tenant_id';
  if(name==='publicFetch')return '仅后台租户租约上下文启用的匿名GET字节缓存；逐跳DNS重验、15秒/8MB/64项，POST/Webhook与手工请求不缓存，无租户业务结果';
  if(name==='contexts')return 'WeakMap的键是不可伪造能力；会话/租户/权限每次重验，不缓存查询结果';
- if(['bindings','requests','identities','storage'].includes(name))return 'AsyncLocalStorage按异步调用链绑定并隔离，缺失上下文拒绝；不作为默认租户';
+ if(['bindings','requests','identities','storage','tickTasks'].includes(name))return 'AsyncLocalStorage按异步调用链绑定并隔离，缺失上下文拒绝；不作为默认租户';
  if(['tenantFields','known','restrictedOperatorMenus','summaryTables','privateTables','platformTables','reserved','fixed'].includes(name))return '仅模块内固定策略集合，不写入租户数据，不在请求中修改';
  return null;
 }

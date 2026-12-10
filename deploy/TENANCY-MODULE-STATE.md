@@ -4,17 +4,19 @@
 
 | 文件:行 | 名称 | 隔离/安全依据 |
 | --- | --- | --- |
+| deploy/tick-driver.mjs:3 | pause | 函数定义，Map/Set/Promise在每次调用内创建；没有共享结果缓存 |
+| lib/tenancy/tick-work.mjs:2 | tickTasks | AsyncLocalStorage按异步调用链绑定并隔离，缺失上下文拒绝；不作为默认租户 |
 | deploy/migrate-linux-tenancy.mjs:7 | flags | 构建/检查/离线工具的进程内常量或运行状态，不承载生产租户请求 |
-| deploy/tick.mjs:3 | tenantFailure | systemd每次启动的独立CLI进程，仅累计失败状态以排空其他租户队列；不缓存租户数据/会话，不与服务进程共享 |
-| lib/combination-service.ts:28 | customIds | 函数定义，Map/Set/Promise在每次调用内创建；没有共享结果缓存 |
+| deploy/tick.mjs:5 | result | systemd每次启动的独立CLI进程，仅累计失败状态以排空其他租户队列；不缓存租户数据/会话，不与服务进程共享 |
+| lib/combination-service.ts:29 | customIds | 函数定义，Map/Set/Promise在每次调用内创建；没有共享结果缓存 |
 | lib/connector-context.ts:6 | bindings | AsyncLocalStorage按异步调用链绑定并隔离，缺失上下文拒绝；不作为默认租户 |
 | lib/grouped-number-repair-service.ts:4 | pending | 按服务端tenantId键控；只读先拒绝；任务finally删除本租户Promise |
 | lib/kingdom-repair-service.ts:4 | pending | 按服务端tenantId键控；只读先拒绝；任务finally删除本租户Promise |
 | lib/recommendation-history-service.ts:18 | legacyWork | 按服务端tenantId键控；只读先拒绝；任务finally删除本租户Promise |
-| lib/runtime-node.mjs:15 | database | 统一连接/无租户结果的访问器；每次业务执行重新核验上下文和tenant_id |
-| lib/runtime-node.mjs:15 | accounts | 统一连接/无租户结果的访问器；每次业务执行重新核验上下文和tenant_id |
-| lib/runtime-node.mjs:15 | access | 统一连接/无租户结果的访问器；每次业务执行重新核验上下文和tenant_id |
-| lib/runtime-node.mjs:106 | publicFetch | 仅后台租户租约上下文启用的匿名GET字节缓存；逐跳DNS重验、15秒/8MB/64项，POST/Webhook与手工请求不缓存，无租户业务结果 |
+| lib/runtime-node.mjs:16 | database | 统一连接/无租户结果的访问器；每次业务执行重新核验上下文和tenant_id |
+| lib/runtime-node.mjs:16 | accounts | 统一连接/无租户结果的访问器；每次业务执行重新核验上下文和tenant_id |
+| lib/runtime-node.mjs:16 | access | 统一连接/无租户结果的访问器；每次业务执行重新核验上下文和tenant_id |
+| lib/runtime-node.mjs:108 | publicFetch | 仅后台租户租约上下文启用的匿名GET字节缓存；逐跳DNS重验、15秒/8MB/64项，POST/Webhook与手工请求不缓存，无租户业务结果 |
 | lib/tenancy/context.mjs:5 | contexts | WeakMap的键是不可伪造能力；会话/租户/权限每次重验，不缓存查询结果 |
 | lib/tenancy/http-access.mjs:11 | tenantFields | 仅模块内固定策略集合，不写入租户数据，不在请求中修改 |
 | lib/tenancy/permissions.mjs:26 | known | 仅模块内固定策略集合，不写入租户数据，不在请求中修改 |
@@ -25,7 +27,7 @@
 | lib/tenancy/scoped-sql.mjs:4 | privateTables | 仅模块内固定策略集合，不写入租户数据，不在请求中修改 |
 | lib/tenancy/scoped-sql.mjs:4 | platformTables | 仅模块内固定策略集合，不写入租户数据，不在请求中修改 |
 | lib/tenancy/scoped-sql.mjs:5 | reserved | 仅模块内固定策略集合，不写入租户数据，不在请求中修改 |
-| lib/tenancy/settings-registry.mjs:21 | fixed | 仅模块内固定策略集合，不写入租户数据，不在请求中修改 |
+| lib/tenancy/settings-registry.mjs:22 | fixed | 仅模块内固定策略集合，不写入租户数据，不在请求中修改 |
 | lib/tenancy/socket-context.mjs:5 | storage | AsyncLocalStorage按异步调用链绑定并隔离，缺失上下文拒绝；不作为默认租户 |
 | scripts/audit-module-state.mjs:2 | files | 构建/检查/离线工具的进程内常量或运行状态，不承载生产租户请求 |
 | scripts/check-network-boundaries.mjs:4 | transports | 构建/检查/离线工具的进程内常量或运行状态，不承载生产租户请求 |

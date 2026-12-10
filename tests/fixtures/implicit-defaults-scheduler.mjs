@@ -15,7 +15,7 @@ function functions(file,names){
   if(declarations.length!==names.length)throw Error('Scheduler test entry points changed');
   return ts.transpileModule(declarations.map(node=>node.getText(source).replace(/^export\s+/,'')).join('\n'),{compilerOptions:{target:ts.ScriptTarget.ES2022}}).outputText;
 }
-const code=functions('service.ts',['scheduledDrawUpdate','dailyDrawUpdate','tick'])
+const code=functions('service.ts',['scheduledDrawUpdate','dailyDrawUpdate','collectDueSources','tick'])
   +functions('custom-material-service.ts',['customMaterialAutomation','scheduledCustomMaterials'])
   +functions('probability-forecast-service.ts',['refreshProbabilityForecasts'])
   +'\n({tick});';
@@ -69,6 +69,7 @@ export function schedulerHarness(initial,at,{freshTenant=false,historyFailure=fa
   }
   const context={
     ...defaults,...probability,Date:Clock,Map,Set,JSON,Object,Number,String,Array,Promise,URL,crypto:webcrypto,
+    tickPhase:()=> 'full',tickShouldYield:()=>false,tickCheckpoint:()=>{},
     currentKey:'probabilityForecastCurrent',runtimeKey:'probabilityForecastRuntime',leaseKey:'probabilityForecastLease',
     now:stamp,stamp,setting:read,getSetting:(key,fallback={})=>read(key,fallback),put,putSetting:put,list,run,
     stmt:(sql,...args)=>({sql,args}),db:()=>({batch:items=>Promise.all(items.map(item=>run(item.sql,...item.args)))}),

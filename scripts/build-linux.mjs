@@ -17,6 +17,7 @@ cpSync('lib/session-policy.mjs','dist/standalone/lib/session-policy.mjs');
 cpSync('lib/legacy-defaults.mjs','dist/standalone/lib/legacy-defaults.mjs');
 mkdirSync('dist-linux',{recursive:true});cpSync('dist/standalone','dist-linux',{recursive:true});cpSync('drizzle','dist-linux/drizzle',{recursive:true});
 cpSync('deploy/tick.mjs','dist-linux/tick.mjs');
+cpSync('deploy/tick-driver.mjs','dist-linux/tick-driver.mjs');
 cpSync('deploy/import-backup.mjs','dist-linux/import-backup.mjs');
 cpSync('deploy','dist-linux/deploy',{recursive:true});
 console.log('Linux application: dist-linux/server.js. Set DATA_DIR, BOOTSTRAP_ADMIN_TOKEN and COLLECTOR_SERVICE_TOKEN before starting.');
