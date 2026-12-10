@@ -42,3 +42,6 @@ export async function tenantFixture(){
   };
   return fixture;
 }
+// Only synthetic local test databases may simulate a future accepted release.
+// Neither migration nor application APIs set this production readiness marker.
+export function acceptAllStagesForIsolatedTest(db){db.prepare('INSERT INTO platform_state(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value').run('tenancyReleaseReadiness',JSON.stringify({version:1,stages:Object.fromEntries([1,2,3,4,5,6].map(n=>[n,'accepted']))}));}

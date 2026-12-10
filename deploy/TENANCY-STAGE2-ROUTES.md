@@ -47,16 +47,16 @@
 | `POST /api/folders/move` | directory.edit | `HTTP-POST-folders/move` |
 | `POST /api/folders/reorder` | directory.edit | `HTTP-POST-folders/reorder` |
 | `POST /api/folders/delete` | directory.delete | `HTTP-POST-folders/delete` |
-| `POST /api/trash/restore` | trash.restore | `HTTP-POST-trash/restore` |
-| `POST /api/trash/purge` | trash.purge | `HTTP-POST-trash/purge` |
+| `POST /api/trash/restore` | trash.restore + 原对象菜单.edit（快速计算按已存workspace） | `HTTP-POST-trash/restore` |
+| `POST /api/trash/purge` | trash.purge + 全部选中对象原菜单.delete | `HTTP-POST-trash/purge` |
 | `POST /api/preview` | sources.run | `HTTP-POST-preview` |
 | `POST /api/source` | sources.create / edit；启用/即时采集另需 sources.run | `HTTP-POST-source` |
 | `POST /api/recheck` | materials.run | `HTTP-POST-recheck` |
-| `POST /api/wecom/save` | wecom.edit | `HTTP-POST-wecom/save` |
+| `POST /api/wecom/save` | wecom.edit；启用另需 wecom.run | `HTTP-POST-wecom/save` |
 | `POST /api/wecom/test` | wecom.run | `HTTP-POST-wecom/test` |
 | `POST /api/wecom/send` | wecom.run | `HTTP-POST-wecom/send` |
 | `POST /api/source-alerts/preview` | alerts.view | `HTTP-POST-source-alerts/preview` |
-| `POST /api/source-alerts/save` | alerts.create / edit | `HTTP-POST-source-alerts/save` |
+| `POST /api/source-alerts/save` | alerts.create / edit；启用另需 alerts.run | `HTTP-POST-source-alerts/save` |
 | `POST /api/source-alerts/delete` | alerts.delete | `HTTP-POST-source-alerts/delete` |
 | `POST /api/source-alerts/restore` | alerts.restore | `HTTP-POST-source-alerts/restore` |
 | `POST /api/source-alerts/send` | alerts.run | `HTTP-POST-source-alerts/send` |
@@ -67,16 +67,16 @@
 | `POST /api/combinations/calculate` | 已存 workspace → combinations.run / quick.run | `HTTP-POST-combinations/calculate` |
 | `POST /api/combinations/push-config` | 已存 workspace → combinations.edit / quick.edit；推送配置另需 wecom.edit | `HTTP-POST-combinations/push-config` |
 | `POST /api/combinations/send` | 已存 workspace → combinations.run / quick.run | `HTTP-POST-combinations/send` |
-| `POST /api/custom-materials/save` | custom.create / edit | `HTTP-POST-custom-materials/save` |
+| `POST /api/custom-materials/save` | custom.create / edit + custom.run | `HTTP-POST-custom-materials/save` |
 | `POST /api/custom-materials/recheck` | custom.run | `HTTP-POST-custom-materials/recheck` |
 | `POST /api/cost-ledger/settings` | cost.create / edit | `HTTP-POST-cost-ledger/settings` |
 | `POST /api/cost-ledger/entry` | cost.create / edit | `HTTP-POST-cost-ledger/entry` |
 | `POST /api/cost-ledger/void` | cost.delete | `HTTP-POST-cost-ledger/void` |
 | `POST /api/cost-ledger/recalculate` | cost.run | `HTTP-POST-cost-ledger/recalculate` |
 | `POST /api/simulations/delete` | simulation.delete | `HTTP-POST-simulations/delete` |
-| `POST /api/simulations/save` | simulation.create / edit | `HTTP-POST-simulations/save` |
+| `POST /api/simulations/save` | simulation.create / edit + simulation.run | `HTTP-POST-simulations/save` |
 | `POST /api/simulations/recalculate` | simulation.run | `HTTP-POST-simulations/recalculate` |
-| `POST /api/simulations/selection` | simulation.edit | `HTTP-POST-simulations/selection` |
+| `POST /api/simulations/selection` | simulation.edit + simulation.run（保存选择立即重算） | `HTTP-POST-simulations/selection` |
 | `POST /api/source-toggle` | sources.edit | `HTTP-POST-source-toggle` |
 | `POST /api/crawl` | sources.run | `HTTP-POST-crawl` |
 | `POST /api/draw` | draws.create / edit | `HTTP-POST-draw` |
@@ -94,12 +94,12 @@
 | `configureDrawSource` | 明确单租户机器上下文或超级管理员，且 draws.edit | `HTTP-OP-configureDrawSource` |
 | `readStatus` | 明确单租户机器上下文或超级管理员，且 请求菜单的 view；CSV 为 export；隐藏菜单拒绝 | `HTTP-OP-readStatus` |
 | `sourceAlerts` | 明确单租户机器上下文或超级管理员，且 alerts.view | `HTTP-OP-sourceAlerts` |
-| `configureSourceAlert` | 明确单租户机器上下文或超级管理员，且 alerts.create / edit | `HTTP-OP-configureSourceAlert` |
+| `configureSourceAlert` | 明确单租户机器上下文或超级管理员，且 alerts.create / edit；启用另需 alerts.run | `HTTP-OP-configureSourceAlert` |
 | `configureDrawSchedule` | 明确单租户机器上下文或超级管理员，且 draws.edit | `HTTP-OP-configureDrawSchedule` |
 | `configureSource` | 明确单租户机器上下文或超级管理员，且 sources.edit | `HTTP-OP-configureSource` |
 | `combinationHistory` | 明确单租户机器上下文或超级管理员，且 已存 workspace → combinations.view / quick.view | `HTTP-OP-combinationHistory` |
 | `customMaterials` | 明确单租户机器上下文或超级管理员，且 custom.view | `HTTP-OP-customMaterials` |
-| `configureCustomMaterial` | 明确单租户机器上下文或超级管理员，且 custom.create / edit | `HTTP-OP-configureCustomMaterial` |
+| `configureCustomMaterial` | 明确单租户机器上下文或超级管理员，且 custom.create / edit + custom.run | `HTTP-OP-configureCustomMaterial` |
 | `configureCustomMaterialSchedule` | 明确单租户机器上下文或超级管理员，且 custom.edit | `HTTP-OP-configureCustomMaterialSchedule` |
 | `runCustomMaterialUpdate` | 明确单租户机器上下文或超级管理员，且 custom.run | `HTTP-OP-runCustomMaterialUpdate` |
 | `runProbabilityForecasts` | 明确单租户机器上下文或超级管理员，且 forecast.run | `HTTP-OP-runProbabilityForecasts` |
@@ -107,7 +107,7 @@
 | `refreshSimulation` | 明确单租户机器上下文或超级管理员，且 simulation.run | `HTTP-OP-refreshSimulation` |
 | `recalculateCombination` | 明确单租户机器上下文或超级管理员，且 已存 workspace → combinations.run / quick.run | `HTTP-OP-recalculateCombination` |
 | `configureCombination` | 明确单租户机器上下文或超级管理员，且 已存 workspace → combinations/quick.create 或 edit；推送配置另需 wecom.edit | `HTTP-OP-configureCombination` |
-| `configureSimulation` | 明确单租户机器上下文或超级管理员，且 simulation.create / edit | `HTTP-OP-configureSimulation` |
+| `configureSimulation` | 明确单租户机器上下文或超级管理员，且 simulation.create / edit + simulation.run | `HTTP-OP-configureSimulation` |
 | `runSimulations` | 明确单租户机器上下文或超级管理员，且 simulation.run | `HTTP-OP-runSimulations` |
 | `syncDraws` | 明确单租户机器上下文或超级管理员，且 draws.run | `HTTP-OP-syncDraws` |
 | `syncHistory` | 明确单租户机器上下文或超级管理员，且 draws.run | `HTTP-OP-syncHistory` |
@@ -153,6 +153,8 @@
 - `HTTP-AUTHORITY`、逐项 `HTTP-PLATFORM-*`：全部业务权限不等于平台身份，禁止修改用户/模板/租户/审计。
 - `HTTP-SERVICE`：可信机器令牌仍须显式租户；跨租户ID及未指定租户拒绝。
 - `HTTP-WORKSPACE`：仅快速计算权限不能借workspace参数读/跑普通组合，也不能省略workspace转换方案归属。
+- `HTTP-REVIEW`：恢复/彻底删除须原菜单权限；启用外发和保存重算须run；拒绝前后业务哈希不变。
+- `HTTP-STATE-FIELDS`：三种模板及逐菜单deny的精确字段集合；未知新字段拒绝输出。
 - `HTTP-MENU`：PC、/m、资料及自建详情页直接访问越权时404。
 - `HTTP-HTTPS`：租户与超级管理员均拒绝明文及不匹配转发头。
 - `HTTP-PERMISSIONS`：按用户 deny 生效；变更权限撤销含Android在内的旧会话；配额变更不踢会话。

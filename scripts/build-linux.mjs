@@ -11,7 +11,7 @@ cpSync('lib/tenancy','dist/standalone/lib/tenancy',{recursive:true});
 const entry='dist/standalone/server.js';
 const originalEntry=readFileSync(entry,'utf8');
 if(!originalEntry.includes('import { join }'))throw Error('Cannot install verified socket boundary in standalone server');
-writeFileSync(entry,originalEntry.replace('import { join }',"import {installSocketContext} from './lib/tenancy/socket-context.mjs';\ninstallSocketContext();\nimport { join }"));
+writeFileSync(entry,originalEntry.replace('import { join }',"import {installSocketContext} from './lib/tenancy/socket-context.mjs';\nimport {createReadinessGuard} from './lib/tenancy/readiness.mjs';\ninstallSocketContext({guard:createReadinessGuard()});\nimport { join }"));
 cpSync('lib/password.mjs','dist/standalone/lib/password.mjs');
 cpSync('lib/session-policy.mjs','dist/standalone/lib/session-policy.mjs');
 cpSync('lib/legacy-defaults.mjs','dist/standalone/lib/legacy-defaults.mjs');

@@ -15,7 +15,7 @@ export function unscopedPrivateAliases(sql){
 }
 
 // Migration, hashing and precheck are offline tools, never API repositories.
-const sqlModules=new Set(['context.mjs','store.mjs','platform-store.mjs','migration.mjs','database.mjs','precheck.mjs','table-hash.mjs','accounts.mjs','http-access.mjs']);
+const sqlModules=new Set(['context.mjs','store.mjs','platform-store.mjs','migration.mjs','database.mjs','precheck.mjs','table-hash.mjs','accounts.mjs','http-access.mjs','readiness.mjs']);
 export function checkTenantSources(sources){
   const errors=[];
   for(const [name,text] of Object.entries(sources)){

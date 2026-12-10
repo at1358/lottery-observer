@@ -1,10 +1,11 @@
 import {db,list,stmt} from './db';
 import {parsePrediction} from './domain.mjs';
-let pending:Promise<void>|null=null;
+import {maintenanceTenant} from './tenant-access';
+const pending=new Map<string,Promise<void>>();
 // Reinterpret the original archive, never the site's newly edited recommendation.
 export async function repairKingdomInterpretations(){
- if(pending)return pending;
- pending=(async()=>{
+ const tenant=maintenanceTenant(),active=pending.get(tenant);if(active)return active;
+ const work=(async()=>{
   const rows=await list("SELECT p.*,s.name FROM predictions p JOIN sources s ON s.id=p.source_id WHERE p.deleted_batch IS NULL AND s.deleted_batch IS NULL AND p.kind IN ('生肖','杀肖') AND (p.changed&2)=0 AND json_extract(p.parsed,'$.valid')=0 AND (p.raw LIKE '%一国三肖%' OR s.name LIKE '%一国三肖%')");
   for(const row of rows){
    const before=JSON.parse(row.parsed),parsed={...parsePrediction(row.raw,row.kind,row.name),...before.sourceRules?{sourceRules:before.sourceRules}:{}};if(!parsed.valid)continue;
@@ -20,5 +21,5 @@ export async function repairKingdomInterpretations(){
    if(corrected)commands.push(stmt("UPDATE collection_periods SET status='collected',reason=? WHERE id=? AND status='failed' AND EXISTS(SELECT 1 FROM predictions WHERE id=? AND parsed=?)",metadata.collectionAfter!.reason,failure.id,row.id,JSON.stringify(parsed)));
    await db().batch(commands);
   }
- })().finally(()=>{pending=null;});return pending;
+ })().finally(()=>{pending.delete(tenant);});pending.set(tenant,work);return work;
 }

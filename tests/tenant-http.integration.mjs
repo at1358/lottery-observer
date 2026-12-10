@@ -3,7 +3,9 @@ import assert from 'node:assert/strict';
 import {spawn} from 'node:child_process';
 import path from 'node:path';
 import {createHash,randomUUID} from 'node:crypto';
-import {tenantFixture} from './fixtures/tenant-database.mjs';
+import {tenantFixture,acceptAllStagesForIsolatedTest} from './fixtures/tenant-database.mjs';
+import {ROLE_TEMPLATES,effectivePermissions} from '../lib/tenancy/permissions.mjs';
+import {STATE_FIELDS,stateFields} from '../lib/tenancy/state-fields.mjs';
 import {GET_POLICY,POST_POLICY,OPERATION_POLICY,PLATFORM_POLICY} from '../lib/tenancy/route-policy.mjs';
 import {PRIVATE_TABLES} from '../lib/tenancy/tables.mjs';
 
@@ -23,7 +25,7 @@ before(async()=>{
  fixture.db.exec("INSERT INTO tenants(id,name,status,created_at,updated_at) VALUES('b','租户B','active','now','now')");
  fixture.db.prepare('INSERT INTO role_templates(id,name,permissions_json,created_at) VALUES(?,?,?,?)').run('empty-template','无业务权限','[]','now');
  fixture.db.prepare('INSERT INTO role_templates(id,name,permissions_json,created_at) VALUES(?,?,?,?)').run('quick-template','仅快速计算',JSON.stringify(['quick.view','quick.create','quick.edit','quick.run']),'now');
- for(const [id,username,template] of [['b-admin','tenant_b','builtin:admin'],['b-empty','empty_b','empty-template'],['b-quick','quick_b','quick-template']])fixture.db.prepare('INSERT INTO app_users(id,username,name,password_hash,role,enabled,created_at,user_kind,tenant_id,template_id,permission_overrides) VALUES(?,?,?,?,?,1,?,?,?,?,?)').run(id,username,id,fixture.hash,'admin','now','tenant','b',template,'{}');
+ for(const [id,username,template] of [['b-admin','tenant_b','builtin:admin'],['b-empty','empty_b','empty-template'],['b-quick','quick_b','quick-template'],['b-review','review_b','builtin:admin']])fixture.db.prepare('INSERT INTO app_users(id,username,name,password_hash,role,enabled,created_at,user_kind,tenant_id,template_id,permission_overrides) VALUES(?,?,?,?,?,1,?,?,?,?,?)').run(id,username,id,fixture.hash,'admin','now','tenant','b',template,'{}');
  fixture.db.prepare('INSERT INTO sources(tenant_id,id,name,kind,year,url,created_at) VALUES(?,?,?,?,?,?,?)').run('b','source-b','B-source','号码',2026,'https://example.com','now');
  fixture.db.prepare('INSERT INTO folders(tenant_id,id,name,created_at) VALUES(?,?,?,?)').run('b','folder-b','B-folder','now');
  for(const [id,workspace] of [[ids.comboA,undefined],[ids.quickA,'quick']])json('default','combinationPlan:'+id,{id,name:'A-secret',year:2026,workspace,steps:[],calculation:{enabled:false},push:{enabled:false}});
@@ -39,7 +41,12 @@ before(async()=>{
   await new Promise(resolve=>setTimeout(resolve,250));
  }
  if(!ready)throw Error('Isolated server not ready: '+serverError.slice(-2000));
- for(const [user,username] of [['b','tenant_b'],['empty','empty_b'],['quick','quick_b'],['a','tenantadmin'],['platform','admin']]){
+ assert.equal((await fetch(base+'/')).status,503,'HTML routes must not bypass the release gate');
+ assert.equal((await request('POST','auth/login',{username:'admin',password:fixture.password},'anonymous')).status,503,'production build must reject env flag without readiness');
+ fixture.db.prepare('INSERT INTO platform_state(key,value) VALUES(?,?)').run('tenancyReleaseReadiness',JSON.stringify({version:1,stages:{1:'accepted',2:'accepted'}}));
+ assert.equal((await request('POST','auth/login',{username:'admin',password:fixture.password},'anonymous')).status,503,'partial acceptance is not release readiness');
+ acceptAllStagesForIsolatedTest(fixture.db);
+ for(const [user,username] of [['b','tenant_b'],['empty','empty_b'],['quick','quick_b'],['review','review_b'],['a','tenantadmin'],['platform','admin']]){
   const r=await request('POST','auth/login',{username,password:fixture.password},'anonymous');assert.equal(r.status,200,r.text.slice(0,300));cookies[user]=r.response.headers.get('set-cookie').split(';')[0];
  }
 });
@@ -144,6 +151,36 @@ test('HTTP-MENU hidden desktop/mobile routes and foreign detail pages are 404, n
  for(const [path,user] of [['/?view=sources','empty'],['/m?view=users','b'],['/materials/source-a','b'],['/m/materials/source-a','b'],['/self-materials/'+ids.customA,'b']]){
   const r=await fetch(base+path,{headers:{cookie:cookies[user],'x-forwarded-proto':'https','x-forwarded-host':'observer-tenant-test.example'}});assert.equal(r.status,404,path);await r.text();
  }
+});
+test('HTTP-REVIEW original module permissions protect recycle restore/purge including mixed selections and quick workspace',async()=>{
+ const entries=[['sources','sources',{}],['folder','directory',{}],['records','materials',{}],['simulation','simulation',{id:ids.simulationA}],['combination','combinations',{id:ids.comboB}],['combination','quick',{id:ids.quickB}]];
+ for(const [type,menu,payload] of entries)fixture.db.prepare('INSERT INTO trash(tenant_id,id,type,name,count,payload,created_at) VALUES(?,?,?,?,1,?,?)').run('b','review-'+menu,type,'review',JSON.stringify(payload),'now');
+ const override=point=>fixture.db.prepare('UPDATE app_users SET permission_overrides=? WHERE id=?').run(JSON.stringify(point?{[point]:'deny'}:{}),'b-review');
+ try{
+  for(const [,menu] of entries)for(const [action,point] of [['restore','edit'],['purge','delete']]){override(menu+'.'+point);await deniedCase('POST','trash/'+action,action==='restore'?{id:'review-'+menu}:{ids:['review-'+menu],confirmation:'彻底删除'},'review');}
+  override('directory.delete');await deniedCase('POST','trash/purge',{ids:['review-sources','review-directory'],confirmation:'彻底删除'},'review');
+ }finally{override();}
+});
+test('HTTP-REVIEW enabling outbound plans and save-triggered calculations require run before any mutation',async()=>{
+ const override=point=>fixture.db.prepare('UPDATE app_users SET permission_overrides=? WHERE id=?').run(JSON.stringify(point?{[point]:'deny'}:{}),'b-review');
+ try{for(const [route,point,body] of [['wecom/save','wecom.run',{enabled:true,time:'21:40'}],['source-alerts/save','alerts.run',{enabled:true,sourceId:'source-b'}],['custom-materials/save','custom.run',{}],['simulations/save','simulation.run',{combinationId:ids.comboB}],['simulations/selection','simulation.run',{id:crypto.randomUUID()}]]){
+   if(route==='simulations/selection')json('b','simulationPlan:'+body.id,{id:body.id});override(point);await deniedCase('POST',route,body,'review');
+  }}finally{override();}
+});
+test('HTTP-STATE-FIELDS exact fields for three templates and every owned menu deny; unknown fields are never returned',async()=>{
+ const full='collectionSchedule count customMaterials drawSchedule drawScheduleState drawSource drawSync draws folders forecastAutomation global historySource historySync jobs overviewDisplay page pageSize ranking rankingSummary rows rules runtime scheduleInfo scheduler sources stats trash trend'.split(' ').sort();
+ const keys=value=>Object.keys(value).sort();
+ for(const template of ROLE_TEMPLATES){
+  const id='fields-'+template.role;fixture.db.prepare('INSERT INTO app_users(id,username,name,password_hash,role,enabled,created_at,user_kind,tenant_id,template_id,permission_overrides) VALUES(?,?,?,?,?,1,?,?,?,?,?)').run(id,id,id,fixture.hash,template.role,'now','tenant','b',template.id,'{}');
+  const login=await request('POST','auth/login',{username:id,password:fixture.password},'anonymous');assert.equal(login.status,200,login.text);cookies[id]=login.response.headers.get('set-cookie').split(';')[0];
+  const result=await request('GET','state?view=sources',undefined,id);assert.equal(result.status,200,result.text);assert.deepEqual(keys(result.value),full,template.role);
+ }
+ try{for(const [menu,fields] of Object.entries(STATE_FIELDS)){
+   fixture.db.prepare('UPDATE app_users SET permission_overrides=? WHERE id=?').run(JSON.stringify({[menu+'.view']:'deny'}),'b-review');
+   const view=menu==='sources'?'archive':'sources',result=await request('GET','state?view='+view,undefined,'review');assert.equal(result.status,200,result.text);
+   const removed=new Set(fields.filter(field=>field!=='stats'));assert.deepEqual(keys(result.value),full.filter(field=>!removed.has(field)),menu);
+  }}finally{fixture.db.prepare('UPDATE app_users SET permission_overrides=? WHERE id=?').run('{}','b-review');}
+ const granted=effectivePermissions(ROLE_TEMPLATES[0].permissions);assert.deepEqual(keys(stateFields(Object.fromEntries([...full,'futureSecret','futureLease'].map(k=>[k,true])),p=>granted.includes(p))),full);
 });
 test('HTTP-PERMISSIONS platform-granted custom overrides beat role names and changes revoke Android sessions',async()=>{
  const created=await request('POST','users/create',{username:'managed_b',name:'受限用户',password:fixture.password,role:'admin',tenantId:'b',permissionOverrides:{'sources.delete':'deny'}},'platform');assert.equal(created.status,200,created.text);

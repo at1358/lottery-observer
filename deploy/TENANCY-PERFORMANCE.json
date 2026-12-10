@@ -1,0 +1,319 @@
+{
+  "synthetic": true,
+  "productionAccess": false,
+  "platform": "win32",
+  "node": "v24.23.0",
+  "beforeRef": "0535786",
+  "counts": {
+    "sources": 52,
+    "predictions": 2189,
+    "jobs": 66303,
+    "settings": 268,
+    "draws": 708,
+    "collection_periods": 1419,
+    "folders": 2,
+    "revisions": 191,
+    "snapshots": 258,
+    "trash": 10,
+    "app_users": 2,
+    "app_sessions": 2,
+    "login_attempts": 20,
+    "_schema_migrations": 9
+  },
+  "workload": "52 paused collection sources; 6 manual combinations, no custom/simulation plans; all automatic schedules paused; full tick invokes every branch without external latency; bodies are synthetic",
+  "databaseBytes": {
+    "before": 30760960,
+    "after": 55279616
+  },
+  "explain": [
+    {
+      "name": "latestJobs",
+      "originalSql": "SELECT * FROM jobs ORDER BY created_at DESC LIMIT 80",
+      "scopedSql": "SELECT * FROM (SELECT rowid AS rowid,* FROM main.\"jobs\" WHERE tenant_id=?1) AS \"jobs\" ORDER BY created_at DESC LIMIT 80",
+      "before": [
+        {
+          "id": 4,
+          "parent": 0,
+          "notused": 216,
+          "detail": "SCAN jobs"
+        },
+        {
+          "id": 21,
+          "parent": 0,
+          "notused": 0,
+          "detail": "USE TEMP B-TREE FOR ORDER BY"
+        }
+      ],
+      "after": [
+        {
+          "id": 5,
+          "parent": 0,
+          "notused": 61,
+          "detail": "SEARCH main.jobs USING INDEX jobs_tenant (tenant_id=?)"
+        },
+        {
+          "id": 29,
+          "parent": 0,
+          "notused": 0,
+          "detail": "USE TEMP B-TREE FOR ORDER BY"
+        }
+      ]
+    },
+    {
+      "name": "predictionJoin",
+      "originalSql": "SELECT p.* FROM predictions p JOIN sources s ON s.id=p.source_id WHERE p.deleted_batch IS NULL AND s.deleted_batch IS NULL ORDER BY p.year DESC,p.issue DESC",
+      "scopedSql": "SELECT p.* FROM (SELECT rowid AS rowid,* FROM main.\"predictions\" WHERE tenant_id=?1) p JOIN (SELECT rowid AS rowid,* FROM main.\"sources\" WHERE tenant_id=?1) s ON s.id=p.source_id WHERE p.deleted_batch IS NULL AND s.deleted_batch IS NULL ORDER BY p.year DESC,p.issue DESC",
+      "before": [
+        {
+          "id": 5,
+          "parent": 0,
+          "notused": 216,
+          "detail": "SCAN p"
+        },
+        {
+          "id": 9,
+          "parent": 0,
+          "notused": 46,
+          "detail": "SEARCH s USING INDEX sqlite_autoindex_sources_1 (id=?)"
+        },
+        {
+          "id": 41,
+          "parent": 0,
+          "notused": 0,
+          "detail": "USE TEMP B-TREE FOR ORDER BY"
+        }
+      ],
+      "after": [
+        {
+          "id": 6,
+          "parent": 0,
+          "notused": 61,
+          "detail": "SEARCH main.predictions USING INDEX predictions_tenant (tenant_id=?)"
+        },
+        {
+          "id": 15,
+          "parent": 0,
+          "notused": 46,
+          "detail": "SEARCH main.sources USING INDEX sqlite_autoindex_sources_1 (tenant_id=? AND id=?)"
+        },
+        {
+          "id": 52,
+          "parent": 0,
+          "notused": 0,
+          "detail": "USE TEMP B-TREE FOR ORDER BY"
+        }
+      ]
+    },
+    {
+      "name": "periodLookup",
+      "originalSql": "SELECT * FROM predictions WHERE source_id=? AND year=? AND issue=?",
+      "scopedSql": "SELECT * FROM (SELECT rowid AS rowid,* FROM main.\"predictions\" WHERE tenant_id=?4) AS \"predictions\" WHERE source_id=?1 AND year=?2 AND issue=?3",
+      "before": [
+        {
+          "id": 3,
+          "parent": 0,
+          "notused": 39,
+          "detail": "SEARCH predictions USING INDEX prediction_key (source_id=? AND year=? AND issue=?)"
+        }
+      ],
+      "after": [
+        {
+          "id": 3,
+          "parent": 0,
+          "notused": 46,
+          "detail": "SEARCH main.predictions USING INDEX predictions_tenant_period (tenant_id=? AND source_id=? AND year=? AND issue=?)"
+        }
+      ]
+    },
+    {
+      "name": "settingsJoin",
+      "originalSql": "SELECT p.value,r.value FROM settings p LEFT JOIN settings r ON r.key='customMaterialRows:'||substr(p.key,length('customMaterialPlan:')+1) WHERE p.key LIKE 'customMaterialPlan:%'",
+      "scopedSql": "SELECT p.value,r.value FROM (SELECT rowid AS rowid,* FROM main.\"settings\" WHERE tenant_id=?1) p LEFT JOIN (SELECT rowid AS rowid,* FROM main.\"settings\" WHERE tenant_id=?1) r ON r.key='customMaterialRows:'||substr(p.key,length('customMaterialPlan:')+1) WHERE p.key LIKE 'customMaterialPlan:%'",
+      "before": [
+        {
+          "id": 4,
+          "parent": 0,
+          "notused": 216,
+          "detail": "SCAN p"
+        },
+        {
+          "id": 9,
+          "parent": 0,
+          "notused": 47,
+          "detail": "SEARCH r USING INDEX sqlite_autoindex_settings_1 (key=?) LEFT-JOIN"
+        }
+      ],
+      "after": [
+        {
+          "id": 5,
+          "parent": 0,
+          "notused": 62,
+          "detail": "SEARCH main.settings USING INDEX settings_tenant (tenant_id=?)"
+        },
+        {
+          "id": 15,
+          "parent": 0,
+          "notused": 47,
+          "detail": "SEARCH main.settings USING INDEX sqlite_autoindex_settings_1 (tenant_id=? AND key=?) LEFT-JOIN"
+        }
+      ]
+    },
+    {
+      "name": "draws",
+      "originalSql": "SELECT * FROM draws ORDER BY year DESC,issue DESC",
+      "scopedSql": "SELECT * FROM (SELECT rowid AS rowid,* FROM main.\"draws\" WHERE tenant_id=?1) AS \"draws\" ORDER BY year DESC,issue DESC",
+      "before": [
+        {
+          "id": 4,
+          "parent": 0,
+          "notused": 223,
+          "detail": "SCAN draws USING INDEX draw_key"
+        }
+      ],
+      "after": [
+        {
+          "id": 4,
+          "parent": 0,
+          "notused": 62,
+          "detail": "SEARCH main.draws USING INDEX draws_tenant_period (tenant_id=?)"
+        }
+      ]
+    }
+  ],
+  "measurements": {
+    "before": {
+      "state": {
+        "coldMs": 146.63819999999942,
+        "medianMs": 143.35530000000017,
+        "p95Ms": 164.41060000000016,
+        "samplesMs": [
+          143.35530000000017,
+          134.38720000000012,
+          156.3777999999993,
+          152.90859999999975,
+          164.41060000000016,
+          158.26109999999971,
+          139.77139999999963,
+          140.08410000000003,
+          136.3847999999998,
+          132.57449999999972
+        ]
+      },
+      "combinations": {
+        "coldMs": 4.668099999999868,
+        "medianMs": 3.573299999999108,
+        "p95Ms": 4.2026999999998225,
+        "samplesMs": [
+          3.996399999999994,
+          3.4230999999999767,
+          3.2292000000006738,
+          4.2026999999998225,
+          3.573299999999108,
+          4.048299999999472,
+          3.408499999999549,
+          3.944900000000416,
+          3.285399999999754,
+          3.1700000000000728
+        ]
+      },
+      "selectedCombination": {
+        "coldMs": 82.50600000000031,
+        "medianMs": 191.96140000000014,
+        "p95Ms": 199.15869999999995,
+        "samplesMs": [
+          191.96140000000014,
+          192.16270000000077,
+          192.34630000000107,
+          193.77270000000135,
+          190.6975999999995,
+          199.15869999999995,
+          190.5717999999997,
+          181.22370000000046,
+          186.59549999999945,
+          169.3778999999995
+        ]
+      },
+      "fullTick": {
+        "firstMs": 47.68189999999959,
+        "medianMs": 42.21930000000066,
+        "samplesMs": [
+          47.68189999999959,
+          42.21930000000066,
+          37.34569999999985
+        ]
+      },
+      "fullTickDue": {
+        "milliseconds": 345.73629999999866,
+        "success": 8,
+        "failed": 0
+      }
+    },
+    "after": {
+      "state": {
+        "coldMs": 217.3194999999996,
+        "medianMs": 172.4445999999989,
+        "p95Ms": 177.23879999999917,
+        "samplesMs": [
+          157.89829999999893,
+          170.54269999999997,
+          177.1965999999993,
+          177.23879999999917,
+          164.2428,
+          172.4445999999989,
+          173.6909999999989,
+          165.46229999999923,
+          161.21780000000035,
+          177.1216999999997
+        ]
+      },
+      "combinations": {
+        "coldMs": 17.21980000000076,
+        "medianMs": 18.509500000000116,
+        "p95Ms": 20.028800000000047,
+        "samplesMs": [
+          17.870899999999892,
+          18.509500000000116,
+          20.028800000000047,
+          19.74289999999928,
+          19.36359999999877,
+          19.643299999999726,
+          17.518200000000434,
+          17.784700000000157,
+          17.56420000000071,
+          17.80000000000109
+        ]
+      },
+      "selectedCombination": {
+        "coldMs": 233.20820000000094,
+        "medianMs": 218.52709999999934,
+        "p95Ms": 419.5546999999988,
+        "samplesMs": [
+          220.1877000000004,
+          218.16259999999966,
+          216.9418999999998,
+          306.34130000000005,
+          419.5546999999988,
+          208.58230000000185,
+          218.52709999999934,
+          218.74109999999928,
+          212.9952000000012,
+          213.28029999999853
+        ]
+      },
+      "fullTick": {
+        "firstMs": 84.2602999999981,
+        "medianMs": 60.578199999999924,
+        "samplesMs": [
+          84.2602999999981,
+          58.93739999999889,
+          60.578199999999924
+        ]
+      },
+      "fullTickDue": {
+        "milliseconds": 428.6850999999988,
+        "success": 8,
+        "failed": 0
+      }
+    }
+  }
+}

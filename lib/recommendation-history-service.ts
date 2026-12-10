@@ -5,6 +5,7 @@ import {interpretation,compareRecommendations,afterDrawStatus} from './recommend
 import {repairKingdomInterpretations} from './kingdom-repair-service';
 import {repairGroupedNumberInterpretations} from './grouped-number-repair-service';
 import {firstCompleteObservation} from './complete-prediction.mjs';
+import {maintenanceTenant} from './tenant-access';
 const read=(value:any,fallback:any=null)=>{try{return typeof value==='string'?JSON.parse(value):value||fallback;}catch{return fallback;}};
 async function context(year:number,issue:string){
  const [draws,settings]=await Promise.all([list('SELECT * FROM draws WHERE year=? AND issue=?',year,issue),list("SELECT key,value FROM settings WHERE key IN ('rules',?)",'numberReference:'+year)]);
@@ -14,7 +15,7 @@ function details(row:any,before:any,after:any,kind:string,draw:any,rules:any,at:
  const originalVerdict=evaluate(row,draw,rules),verdict=evaluate({kind,parsed:after},draw,rules);
  return {before:{kind:row.latest_kind||row.kind,parsed:before,values:before?.values||[]},after:{kind,parsed:after,values:after.values},afterDraw,originalVerdict,verdict,draw:draw?{number:draw.number,zodiac:draw.zodiac,element:draw.element,drawn_at:draw.drawn_at,draw_date:draw.draw_date,provenance:draw.provenance}:null,observedAt:at,reconstructed};
 }
-let legacyWork:Promise<void>|null=null;
+const legacyWork=new Map<string,Promise<void>>();
 async function saveFirstComplete(row:any,observation?:any){
  const first=firstCompleteObservation(row,observation);if(!first)return false;
  const metadata=JSON.stringify({kind:first.kind,values:first.parsed.values,observedAt:first.at,initialSeenAt:row.first_seen});
@@ -26,8 +27,8 @@ async function saveFirstComplete(row:any,observation?:any){
  ]);return !!results[1].meta.changes;
 }
 export async function ensureRecommendationHistory(){
- if(legacyWork)return legacyWork;
- legacyWork=(async()=>{
+ const tenant=maintenanceTenant(),active=legacyWork.get(tenant);if(active)return active;
+ const work=(async()=>{
   const affected=await list("SELECT DISTINCT p.*,s.name FROM predictions p JOIN sources s ON s.id=p.source_id JOIN revisions r ON r.prediction_id=p.id WHERE r.change_type='legacy'");
   for(const row of affected){
    const revisions=await list('SELECT * FROM revisions WHERE prediction_id=? ORDER BY created_at,rowid',row.id),{draw,rules}=await context(row.year,row.issue);
@@ -51,7 +52,7 @@ export async function ensureRecommendationHistory(){
   await repairGroupedNumberInterpretations();
   const incomplete=await list("SELECT * FROM predictions WHERE first_complete_seen_at IS NULL AND json_extract(parsed,'$.valid')=0 AND json_extract(latest_parsed,'$.valid')=1 AND latest_version=0");
   for(const row of incomplete)await saveFirstComplete(row);
- })().finally(()=>{legacyWork=null;});return legacyWork;
+ })().finally(()=>{legacyWork.delete(tenant);});legacyWork.set(tenant,work);return work;
 }
 export async function recordRecommendationObservation(predictionId:string,raw:string,kind:string,parsed:any,at:string){
  for(let attempt=0;attempt<4;attempt++){
