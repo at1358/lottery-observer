@@ -1,3 +1,4 @@
+import {formulaSamples,parseCsv} from './fixtures/csv.mjs';
 import test,{before,after} from 'node:test';
 import assert from 'node:assert/strict';
 import {spawn} from 'node:child_process';
@@ -216,4 +217,10 @@ test('HTTP-STAGE4 export JSON needs export permission; cost restore uses its own
   overrides({'cost.restore':'deny'});await deniedCase('POST','cost-ledger/void',{id:row.id,revision:row.revision,voided:false},'review');
   overrides({'cost.delete':'deny'});r=await request('POST','cost-ledger/void',{id:row.id,revision:row.revision,voided:false},'review');assert.equal(r.status,200,r.text);
  }finally{overrides({});}
+});
+
+
+test('HTTP-CSV both state and platform exports neutralize archived formula raw text',async()=>{
+ for(const [i,raw] of formulaSamples.entries())fixture.db.prepare('INSERT INTO predictions(tenant_id,id,source_id,year,issue,kind,raw,parsed,first_seen,last_seen) VALUES(?,?,?,?,?,?,?,?,?,?)').run('b','csv-'+i,'source-b',2026,String(81+i).padStart(3,'0'),'numbers',raw,'{}','2026-01-01','2026-01-01');
+ for(const [path,user] of [['state?view=archive&source=source-b&format=csv','b'],['platform/records?kind=materials&tenantId=b&format=csv','platform']]){const result=await request('GET',path,undefined,user);assert.equal(result.status,200,result.text);const [columns,...rows]=parseCsv(result.text),raw=columns.indexOf('raw');assert.ok(raw>=0);for(const value of formulaSamples)assert.ok(rows.some(row=>row[raw]==="'"+value),path+' did not neutralize a formula prefix');}
 });

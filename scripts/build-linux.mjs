@@ -15,6 +15,7 @@ writeFileSync(entry,originalEntry.replace('import { join }',"import {installSock
 cpSync('lib/password.mjs','dist/standalone/lib/password.mjs');
 cpSync('lib/session-policy.mjs','dist/standalone/lib/session-policy.mjs');
 cpSync('lib/legacy-defaults.mjs','dist/standalone/lib/legacy-defaults.mjs');
+cpSync('lib/csv.mjs','dist/standalone/lib/csv.mjs');
 mkdirSync('dist-linux',{recursive:true});cpSync('dist/standalone','dist-linux',{recursive:true});cpSync('drizzle','dist-linux/drizzle',{recursive:true});
 cpSync('deploy/tick.mjs','dist-linux/tick.mjs');
 cpSync('deploy/tick-driver.mjs','dist-linux/tick-driver.mjs');
