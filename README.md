@@ -1,6 +1,8 @@
 # 期数采集台
 
-**Linux多租户阶段2（未上线）**：后端路由权限、租户隔离、统一SSRF传输与真实HTTP验收已接入；[文件清单、测试与未完成阶段](deploy/TENANCY-STAGE2.md)、[完整路由权限测试矩阵](deploy/TENANCY-STAGE2-ROUTES.md)。调度、完整界面与产品加密备份尚待后续阶段，禁止据此升级生产。
+**Linux多租户阶段3（待审，未上线）**：[逐租户巡检、网络限频、测试与剩余阶段](deploy/TENANCY-STAGE3.md)。阶段2审阅补正已提交9cabf39：[修正清单](deploy/TENANCY-STAGE2-REVIEW.md)、[全仓共享状态审计](deploy/TENANCY-MODULE-STATE.md)、[生产行数合成性能对比](deploy/TENANCY-PERFORMANCE.md)。生产未部署、未迁移，全部阶段验收标记未写入生产。
+
+**阶段2历史交付**：后端路由权限、租户隔离、统一SSRF传输与真实HTTP验收见[阶段2记录](deploy/TENANCY-STAGE2.md)、[完整路由权限测试矩阵](deploy/TENANCY-STAGE2-ROUTES.md)。当前进度以上方阶段3交付为准，完整界面与产品加密备份仍待后续阶段，禁止直接升级生产。
 
 **默认值固化补充**：预检新增implicitDefaults及默认网址检查，迁移只为默认租户补齐缺失的旧配置，包含12:00概率预判。新租户仍为空、关闭；[查看详细说明](deploy/TENANCY-IMPLICIT-DEFAULTS.md)。请使用本次新版预检工具。
 

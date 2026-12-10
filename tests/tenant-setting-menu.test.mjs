@@ -16,7 +16,7 @@ test('settings own menus and stored workspace, including runtime/result keys, ca
 test('legacy route and operation counts remain exhaustive and generic settings allow exactly seven keys',()=>{
  assert.equal(Object.keys(GET_POLICY).length,14);assert.equal(Object.keys(POST_POLICY).length,57);assert.equal(Object.keys(OPERATION_POLICY).length,25);
  assert.deepEqual(Object.keys(SETTINGS_POLICY).sort(),['collectionSchedule','drawSchedule','customMaterialSchedule','rules','drawSource','historySource','overviewDisplay'].sort());
- for(const key of ['scheduler','drawScheduleState','customMaterialScheduleLease','combinationRuntime:a','wecomDelivery:a','probabilityForecastRuntime'])assert.equal(SETTINGS_POLICY[key],undefined);
+ for(const key of ['scheduler','drawScheduleState','customMaterialScheduleLease','combinationRuntime:a','wecomDelivery:a','probabilityForecastRuntime','tenantTickLease','tenantTickState'])assert.equal(SETTINGS_POLICY[key],undefined);
 });
 test('verified socket metadata defeats HTTPS URL or forwarded-header spoofing, including platform login',()=>{
  const r=new Request('https://observer.example/login',{headers:{'x-forwarded-proto':'https','x-forwarded-host':'observer.example'}});

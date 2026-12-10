@@ -21,7 +21,7 @@ const dynamic={
  'trash.purge':'trash.purge + 全部选中对象原菜单.delete',
  'wecom.edit':'wecom.edit；启用另需 wecom.run','simulation.edit':'simulation.edit + simulation.run（保存选择立即重算）',
  '@cost.save':'cost.create / edit','@cost.entry':'cost.create / edit','@draw.save':'draws.create / edit',
- platform:'仅超级管理员身份；租户账号拒绝并审计',public:'公共认证；不得指定/提升租户身份',self:'仅本人当前密码；他人重置走平台接口',service:'受保护服务入口；见逐 operation 表',
+ platform:'仅超级管理员身份；租户账号拒绝并审计',public:'公共认证；不得指定/提升租户身份',self:'仅本人当前密码；他人重置走平台接口',service:'受保护服务入口；tick仅机器令牌可scope=all-tenants并逐租户租约，service见逐operation',
 };
 const point=value=>dynamic[value]||value;
 const lines=['# 阶段2路由、权限点与负向测试矩阵','',
@@ -44,11 +44,12 @@ lines.push('','## 组合负向与正向验证','',
  '- `HTTP-WORKSPACE`：仅快速计算权限不能借workspace参数读/跑普通组合，也不能省略workspace转换方案归属。',
  '- `HTTP-REVIEW`：恢复/彻底删除须原菜单权限；启用外发和保存重算须run；拒绝前后业务哈希不变。',
  '- `HTTP-STATE-FIELDS`：三种模板及逐菜单deny的精确字段集合；未知新字段拒绝输出。',
+ '- `tests/tenant-tick.integration.mjs`：全租户巡检只接受机器令牌；分别采集/开奖/复核/n−k/组合/模拟/微信，失败隔离及更正数据哈希。',
  '- `HTTP-MENU`：PC、/m、资料及自建详情页直接访问越权时404。',
  '- `HTTP-HTTPS`：租户与超级管理员均拒绝明文及不匹配转发头。',
  '- `HTTP-PERMISSIONS`：按用户 deny 生效；变更权限撤销含Android在内的旧会话；配额变更不踢会话。',
  '- 正向验证：本租户原文采集、开奖复核、目录递归/回收、组合、成本和CSV；超级管理员只读、密码确认写入与审计。',
  '','## 阶段边界','',
- '`GET /api/backup` 在升级库上只允许超级管理员进入，随后返回501，拒绝旧明文导出；加密产品备份在阶段5实现。未升级的旧单租户运行时保持原接口。阶段3跨租户巡检编排、阶段4权限矩阵与菜单界面、阶段5产品备份尚未交付，阶段2不得部署生产。','');
+ '`GET /api/backup` 在升级库上只允许超级管理员进入，随后返回501，拒绝旧明文导出；加密产品备份在阶段5实现。未升级的旧单租户运行时保持原接口。阶段3调度见TENANCY-STAGE3.md；完整权限界面、产品备份、最终升级验收仍未交付，生产就绪标记仍不得开启。','');
 writeFileSync(new URL('../deploy/TENANCY-STAGE2-ROUTES.md',import.meta.url),lines.join('\n'));
 console.log('PASS route inventory: 14 GET, 57 POST, 25 operations, '+Object.keys(PLATFORM_POLICY).length+' additional platform endpoints');

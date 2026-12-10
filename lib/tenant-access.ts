@@ -13,5 +13,5 @@ const binding=()=> (env as unknown as {tenancy?:NodeTenancy}).tenancy;
 export const tenantRuntime=()=>{const runtime=binding();return runtime?.enabled()?runtime:null;};
 export function requireTenantPoint(point:string){tenantRuntime()?.requirePoint(point);}
 export function maintenanceTenant(){return tenantRuntime()?.maintenanceTenant()||'single-tenant';}
-export function withApiAccess(request:Request,callback:()=>Promise<Response>){const runtime=binding();return runtime?runtime.protect(request,callback):callback();}
+export function withApiAccess(request:Request,callback:(request:Request)=>Promise<Response>){const runtime=binding();return runtime?runtime.protect(request,()=>callback(request.clone() as Request)):callback(request);}
 export async function ensurePageAccess(view:string,resources:PageResources={}){const runtime=tenantRuntime();if(!runtime)return;try{await runtime.pageAccess(await headers(),view,resources);}catch(error:unknown){if(error&&typeof error==='object'&&[403,404].includes((error as {status:number}).status))notFound();throw error;}}

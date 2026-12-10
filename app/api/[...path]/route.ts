@@ -149,5 +149,5 @@ async function handle(request:Request,context:any){
   return Response.json(result,{headers:{'Cache-Control':'no-store'}});
  }catch(e:any){return Response.json({error:e.message||'操作失败'},{status:e.status||400});}
 }
-const authorized=(request:Request,context:Parameters<typeof handle>[1])=>withApiAccess(request,()=>handle(request,context));
+const authorized=(request:Request,context:Parameters<typeof handle>[1])=>withApiAccess(request,scoped=>handle(scoped,context));
 export const GET=authorized;export const POST=authorized;

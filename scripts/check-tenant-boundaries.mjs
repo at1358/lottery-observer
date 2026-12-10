@@ -15,7 +15,7 @@ export function unscopedPrivateAliases(sql){
 }
 
 // Migration, hashing and precheck are offline tools, never API repositories.
-const sqlModules=new Set(['context.mjs','store.mjs','platform-store.mjs','migration.mjs','database.mjs','precheck.mjs','table-hash.mjs','accounts.mjs','http-access.mjs','readiness.mjs']);
+const sqlModules=new Set(['context.mjs','store.mjs','platform-store.mjs','migration.mjs','database.mjs','precheck.mjs','table-hash.mjs','accounts.mjs','http-access.mjs','readiness.mjs','tick-coordinator.mjs','platform-maintenance.mjs']);
 export function checkTenantSources(sources){
   const errors=[];
   for(const [name,text] of Object.entries(sources)){
@@ -23,11 +23,12 @@ export function checkTenantSources(sources){
     const visit=node=>{
       if(ts.isCallExpression(node)&&ts.isPropertyAccessExpression(node.expression)&&['prepare','exec'].includes(node.expression.name.text)){
         if(!sqlModules.has(name))errors.push(`${name}:SQL只能在登记的数据层内使用`);
-        if(['store.mjs','http-access.mjs'].includes(name)&&node.expression.name.text==='prepare'){
+        if(['store.mjs','http-access.mjs','tick-coordinator.mjs'].includes(name)&&node.expression.name.text==='prepare'){
           const arg=node.arguments[0],sql=arg&&(ts.isStringLiteral(arg)||ts.isNoSubstitutionTemplateLiteral(arg))?arg.text:arg?.getText(file)||'';
           const schema=/PRAGMA table_info/.test(sql);
           const tenantScoped=/WHERE (?:[a-z_]\w*\.)?tenant_id\s*=\s*\?/i.test(sql)||/INSERT INTO.+\(tenant_id,/.test(sql);
-          if(!schema&&(!tenantScoped||unscopedPrivateAliases(sql).length))errors.push(`${name}:私有表或JOIN/子查询别名缺少tenant_id绑定`);
+          const platformOnly=name==='tick-coordinator.mjs'&&!/\bsettings\b/i.test(sql);
+          if(!schema&&!platformOnly&&(!tenantScoped||unscopedPrivateAliases(sql).length))errors.push(`${name}:私有表或JOIN/子查询别名缺少tenant_id绑定`);
         }
       }
       if(ts.isImportDeclaration(node)&&/node:sqlite/.test(node.moduleSpecifier.getText(file))&&name!=='database.mjs')errors.push(`${name}:禁止绕过统一数据库入口`);
