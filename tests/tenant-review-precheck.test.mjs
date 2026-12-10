@@ -42,6 +42,38 @@ test('precheck CLI needs no TTY, password or backup directory and returns struct
     writeFileSync(f.file+'-wal','');await assert.rejects(precheckLinuxTenancy({databasePath:f.file,promoteUser:'admin',lookup}),/WAL/);
   }finally{f.close();}
 });
+
+test('readonly precheck reports pollution separately, keeps cached per-source records, and still rejects unsafe or empty candidates',async()=>{
+  const f=await legacyFixture();try{
+    f.db.prepare('UPDATE sources SET url=?').run('https://public.example.com/private?token=do-not-print');
+    for(let i=2;i<=4;i++)f.db.prepare('INSERT INTO sources(id,name,kind,year,url,created_at) VALUES(?,?,?,?,?,?)').run('source-'+i,'来源'+i,'numbers',2026,'https://public.example.com/private?token=do-not-print','2026-12-10');
+    f.db.close();const before=digest(f.file),names=readdirSync(f.directory);
+    const options={databasePath:f.file,promoteUser:'admin'};
+    for(const address of ['192.0.78.1','192.2.1.1']){
+      const report=await precheckLinuxTenancy({...options,lookup:async()=>[{address,family:4}]});
+      assert.equal(report.readyForMigration,true,address);assert.deepEqual(report.urlCheck.findings,[]);assert.deepEqual(report.dnsPoisoningDropped,[]);
+    }
+    let resolutions=0;
+    const report=await precheckLinuxTenancy({...options,lookup:async host=>{
+      if(host!=='public.example.com')return lookup(host);
+      resolutions++;return [{address:'3.33.198.187',family:4},{address:'13.248.144.169',family:4},{address:'2001::c085:4dbf',family:6}];
+    }});
+    assert.equal(report.readyForMigration,true);assert.deepEqual(report.urlCheck.findings,[]);assert.equal(resolutions,1);
+    assert.equal(report.dnsPoisoningDropped.length,4);assert.equal(new Set(report.dnsPoisoningDropped.map(row=>row.id)).size,4);
+    for(const row of report.dnsPoisoningDropped){assert.deepEqual(row.droppedAddresses,['2001::c085:4dbf']);assert.equal('url' in row,false);}
+    assert.equal(JSON.stringify(report).includes('do-not-print'),false);assert.equal(JSON.stringify(report.dnsPoisoningDropped).includes('/private'),false);
+    for(const addresses of [
+      [{address:'2001::9df0:23',family:6}],
+      [{address:'8.8.8.8',family:4},{address:'2001::c085:4dbf',family:6},{address:'10.0.0.1',family:4}],
+    ]){
+      const blocked=await precheckLinuxTenancy({...options,lookup:async host=>host==='public.example.com'?addresses:await lookup(host)});
+      assert.equal(blocked.readyForMigration,false);assert.equal(blocked.urlCheck.findings.length,4);assert.equal(blocked.dnsPoisoningDropped.length,4);
+      assert.ok(blocked.urlCheck.findings.every(row=>row.table==='sources'&&row.status==='blocked'));
+      assert.equal(JSON.stringify(blocked).includes('do-not-print'),false);
+    }
+    assert.equal(digest(f.file),before);assert.deepEqual(readdirSync(f.directory),names);
+  }finally{f.close();}
+});
 test('promote-user really selects a different enabled administrator; disabled or non-admin is refused',async()=>{
   const f=await legacyFixture();try{
     f.db.prepare('UPDATE app_users SET enabled=0 WHERE id=?').run('admin');
