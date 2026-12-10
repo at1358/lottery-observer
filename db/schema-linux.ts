@@ -1,0 +1,286 @@
+// Linux-only schema for 0009. Workers/D1 continue to use schema.ts.
+import {sqliteTable,text,integer,primaryKey,index,uniqueIndex,foreignKey,check} from 'drizzle-orm/sqlite-core';
+import {sql} from 'drizzle-orm';
+export const adminWriteLeases=sqliteTable('admin_write_leases',{
+ tokenHash:text('token_hash').notNull(),
+ sessionHash:text('session_hash').notNull(),
+ tenantId:text('tenant_id').notNull(),
+ contextRevision:integer('context_revision').notNull(),
+ createdAt:text('created_at').notNull(),
+ expiresAt:text('expires_at').notNull(),
+ revokedAt:text('revoked_at'),
+},t=>[
+ primaryKey({columns:[t.tokenHash]}),
+ index('write_lease_session').on(t.sessionHash),
+ foreignKey({columns:[t.tenantId],foreignColumns:[tenants.id]}),
+]);
+export const sessions=sqliteTable('app_sessions',{
+ tokenHash:text('token_hash').notNull(),
+ userId:text('user_id').notNull(),
+ expiresAt:text('expires_at').notNull(),
+ createdAt:text('created_at').notNull(),
+ authRevision:integer('auth_revision').notNull().default(sql`1`),
+ activeTenantId:text('active_tenant_id'),
+ viewMode:text('view_mode').notNull().default(sql`'tenant_read'`),
+ contextRevision:integer('context_revision').notNull().default(sql`1`),
+},t=>[
+ primaryKey({columns:[t.tokenHash]}),
+ index('sessions_user').on(t.userId),
+ foreignKey({columns:[t.activeTenantId],foreignColumns:[tenants.id]}),
+]);
+export const users=sqliteTable('app_users',{
+ id:text('id').notNull(),
+ username:text('username').notNull(),
+ name:text('name').notNull(),
+ passwordHash:text('password_hash').notNull(),
+ role:text('role').notNull(),
+ enabled:integer('enabled').notNull().default(sql`1`),
+ createdAt:text('created_at').notNull(),
+ lastLogin:text('last_login'),
+ userKind:text('user_kind').notNull().default(sql`'tenant'`),
+ tenantId:text('tenant_id'),
+ templateId:text('template_id'),
+ permissionOverrides:text('permission_overrides').notNull().default(sql`'{}'`),
+ authRevision:integer('auth_revision').notNull().default(sql`1`),
+ deletedAt:text('deleted_at'),
+},t=>[
+ primaryKey({columns:[t.id]}),
+ index('users_tenant').on(t.tenantId),
+ uniqueIndex('app_users_username_unique').on(t.username),
+ foreignKey({columns:[t.templateId],foreignColumns:[roleTemplates.id]}),
+ foreignKey({columns:[t.tenantId],foreignColumns:[tenants.id]}),
+ check('user_identity',sql`(${t.userKind}='tenant' AND ${t.tenantId} IS NOT NULL AND ${t.templateId} IS NOT NULL) OR (${t.userKind}='platform_admin' AND ${t.tenantId} IS NULL AND ${t.templateId} IS NULL)`),
+]);
+export const collectionPeriods=sqliteTable('collection_periods',{
+ tenantId:text('tenant_id').notNull(),
+ id:text('id').notNull(),
+ sourceId:text('source_id').notNull(),
+ year:integer('year').notNull(),
+ issue:text('issue').notNull(),
+ deadlineAt:text('deadline_at').notNull(),
+ status:text('status').notNull(),
+ reason:text('reason').notNull(),
+ finalizedAt:text('finalized_at').notNull(),
+ deletedBatch:text('deleted_batch'),
+},t=>[
+ primaryKey({columns:[t.tenantId,t.id]}),
+ uniqueIndex('collection_periods_tenant_period').on(t.tenantId,t.sourceId,t.year,t.issue),
+ index('collection_periods_tenant').on(t.tenantId),
+ foreignKey({columns:[t.tenantId,t.sourceId],foreignColumns:[sources.tenantId,sources.id]}),
+ foreignKey({columns:[t.tenantId],foreignColumns:[tenants.id]}),
+]);
+export const draws=sqliteTable('draws',{
+ tenantId:text('tenant_id').notNull(),
+ id:text('id').notNull(),
+ year:integer('year').notNull(),
+ issue:text('issue').notNull(),
+ number:integer('number').notNull(),
+ zodiac:text('zodiac'),
+ element:text('element'),
+ drawnAt:text('drawn_at'),
+ provenance:text('provenance').notNull(),
+ updatedAt:text('updated_at').notNull(),
+ numbers:text('numbers').notNull().default(sql`'[]'`),
+ zodiacs:text('zodiacs').notNull().default(sql`'[]'`),
+ drawDate:text('draw_date'),
+},t=>[
+ primaryKey({columns:[t.tenantId,t.id]}),
+ uniqueIndex('draws_tenant_period').on(t.tenantId,t.year,t.issue),
+ index('draws_tenant').on(t.tenantId),
+ foreignKey({columns:[t.tenantId],foreignColumns:[tenants.id]}),
+]);
+export const folders=sqliteTable('folders',{
+ tenantId:text('tenant_id').notNull(),
+ id:text('id').notNull(),
+ name:text('name').notNull(),
+ parentId:text('parent_id'),
+ sortOrder:integer('sort_order').notNull().default(sql`0`),
+ deletedBatch:text('deleted_batch'),
+ createdAt:text('created_at').notNull(),
+},t=>[
+ foreignKey({columns:[t.tenantId,t.parentId],foreignColumns:[t.tenantId,t.id]}),
+ primaryKey({columns:[t.tenantId,t.id]}),
+ index('folders_tenant').on(t.tenantId),
+ foreignKey({columns:[t.tenantId],foreignColumns:[tenants.id]}),
+]);
+export const jobs=sqliteTable('jobs',{
+ tenantId:text('tenant_id').notNull(),
+ id:text('id').notNull(),
+ sourceId:text('source_id'),
+ name:text('name').notNull(),
+ status:text('status').notNull(),
+ message:text('message').notNull(),
+ count:integer('count').notNull().default(sql`0`),
+ createdAt:text('created_at').notNull(),
+},t=>[
+ primaryKey({columns:[t.tenantId,t.id]}),
+ index('jobs_tenant').on(t.tenantId),
+ foreignKey({columns:[t.tenantId,t.sourceId],foreignColumns:[sources.tenantId,sources.id]}),
+ foreignKey({columns:[t.tenantId],foreignColumns:[tenants.id]}),
+]);
+export const loginAttempts=sqliteTable('login_attempts',{
+ key:text('key').notNull(),
+ attempts:integer('attempts').notNull(),
+ resetAt:text('reset_at').notNull(),
+},t=>[
+ primaryKey({columns:[t.key]}),
+]);
+export const platformAuditLogs=sqliteTable('platform_audit_logs',{
+ id:text('id').notNull(),
+ actorId:text('actor_id'),
+ targetTenantId:text('target_tenant_id'),
+ action:text('action').notNull(),
+ resource:text('resource'),
+ result:text('result').notNull(),
+ metadata:text('metadata').notNull().default(sql`'{}'`),
+ createdAt:text('created_at').notNull(),
+},t=>[
+ primaryKey({columns:[t.id]}),
+ index('audit_tenant_time').on(t.targetTenantId,t.createdAt),
+ index('audit_time').on(t.createdAt),
+]);
+export const platformState=sqliteTable('platform_state',{
+ key:text('key').notNull(),
+ value:text('value').notNull(),
+},t=>[
+ primaryKey({columns:[t.key]}),
+]);
+export const predictions=sqliteTable('predictions',{
+ tenantId:text('tenant_id').notNull(),
+ id:text('id').notNull(),
+ sourceId:text('source_id').notNull(),
+ year:integer('year').notNull(),
+ issue:text('issue').notNull(),
+ kind:text('kind').notNull(),
+ raw:text('raw').notNull(),
+ parsed:text('parsed').notNull(),
+ firstSeen:text('first_seen').notNull(),
+ lastSeen:text('last_seen').notNull(),
+ historical:integer('historical').notNull().default(sql`0`),
+ changed:integer('changed').notNull().default(sql`0`),
+ deletedBatch:text('deleted_batch'),
+ latestRaw:text('latest_raw'),
+ latestParsed:text('latest_parsed'),
+ latestKind:text('latest_kind'),
+ latestVersion:integer('latest_version').notNull().default(sql`0`),
+ retroactive:integer('retroactive').notNull().default(sql`0`),
+ firstVerdict:text('first_verdict'),
+ firstCompleteRaw:text('first_complete_raw'),
+ firstCompleteParsed:text('first_complete_parsed'),
+ firstCompleteKind:text('first_complete_kind'),
+ firstCompleteSeenAt:text('first_complete_seen_at'),
+},t=>[
+ primaryKey({columns:[t.tenantId,t.id]}),
+ uniqueIndex('predictions_tenant_period').on(t.tenantId,t.sourceId,t.year,t.issue),
+ index('predictions_tenant').on(t.tenantId),
+ foreignKey({columns:[t.tenantId,t.sourceId],foreignColumns:[sources.tenantId,sources.id]}),
+ foreignKey({columns:[t.tenantId],foreignColumns:[tenants.id]}),
+]);
+export const revisions=sqliteTable('revisions',{
+ tenantId:text('tenant_id').notNull(),
+ id:text('id').notNull(),
+ predictionId:text('prediction_id').notNull(),
+ raw:text('raw').notNull(),
+ createdAt:text('created_at').notNull(),
+ changeType:text('change_type').notNull().default(sql`'legacy'`),
+ metadata:text('metadata'),
+ version:integer('version'),
+},t=>[
+ primaryKey({columns:[t.tenantId,t.id]}),
+ uniqueIndex('revisions_tenant_version').on(t.tenantId,t.predictionId,t.version).where(sql`${t.version} IS NOT NULL`),
+ index('revisions_tenant').on(t.tenantId),
+ foreignKey({columns:[t.tenantId,t.predictionId],foreignColumns:[predictions.tenantId,predictions.id]}),
+ foreignKey({columns:[t.tenantId],foreignColumns:[tenants.id]}),
+]);
+export const roleTemplates=sqliteTable('role_templates',{
+ id:text('id').notNull(),
+ name:text('name').notNull(),
+ permissionsJson:text('permissions_json').notNull(),
+ revision:integer('revision').notNull().default(sql`1`),
+ createdAt:text('created_at').notNull(),
+},t=>[
+ primaryKey({columns:[t.id]}),
+]);
+export const settings=sqliteTable('settings',{
+ tenantId:text('tenant_id').notNull(),
+ key:text('key').notNull(),
+ value:text('value').notNull(),
+},t=>[
+ primaryKey({columns:[t.tenantId,t.key]}),
+ index('settings_tenant').on(t.tenantId),
+ foreignKey({columns:[t.tenantId],foreignColumns:[tenants.id]}),
+]);
+export const snapshots=sqliteTable('snapshots',{
+ tenantId:text('tenant_id').notNull(),
+ id:text('id').notNull(),
+ sourceId:text('source_id').notNull(),
+ html:text('html').notNull(),
+ createdAt:text('created_at').notNull(),
+},t=>[
+ primaryKey({columns:[t.tenantId,t.id]}),
+ index('snapshots_tenant').on(t.tenantId),
+ foreignKey({columns:[t.tenantId,t.sourceId],foreignColumns:[sources.tenantId,sources.id]}),
+ foreignKey({columns:[t.tenantId],foreignColumns:[tenants.id]}),
+]);
+export const sources=sqliteTable('sources',{
+ tenantId:text('tenant_id').notNull(),
+ id:text('id').notNull(),
+ name:text('name').notNull(),
+ url:text('url').notNull().default(sql`''`),
+ kind:text('kind').notNull(),
+ year:integer('year').notNull(),
+ selector:text('selector').notNull().default(sql`'body'`),
+ enabled:integer('enabled').notNull().default(sql`0`),
+ interval:integer('interval').notNull().default(sql`60`),
+ lastRun:text('last_run'),
+ nextRun:text('next_run'),
+ error:text('error'),
+ createdAt:text('created_at').notNull(),
+ sample:text('sample').notNull().default(sql`''`),
+ contentUrl:text('content_url').notNull().default(sql`''`),
+ scheduleMode:text('schedule_mode').notNull().default(sql`'inherit'`),
+ dailyTime:text('daily_time').notNull().default(sql`'16:30'`),
+ cutoffTime:text('cutoff_time').notNull().default(sql`'21:35'`),
+ trackingFrom:text('tracking_from'),
+ folderId:text('folder_id'),
+ sortOrder:integer('sort_order').notNull().default(sql`0`),
+ deletedBatch:text('deleted_batch'),
+ locatorIdentity:text('locator_identity'),
+ autoRelocate:integer('auto_relocate').notNull().default(sql`1`),
+ entryMode:text('entry_mode').notNull().default(sql`'direct'`),
+ entryKeyword:text('entry_keyword').notNull().default(sql`''`),
+ entryLine:text('entry_line').notNull().default(sql`''`),
+},t=>[
+ primaryKey({columns:[t.tenantId,t.id]}),
+ index('sources_tenant').on(t.tenantId),
+ foreignKey({columns:[t.tenantId,t.folderId],foreignColumns:[folders.tenantId,folders.id]}),
+ foreignKey({columns:[t.tenantId],foreignColumns:[tenants.id]}),
+]);
+export const tenants=sqliteTable('tenants',{
+ id:text('id').notNull(),
+ name:text('name').notNull(),
+ status:text('status').notNull(),
+ createdAt:text('created_at').notNull(),
+ updatedAt:text('updated_at').notNull(),
+ stateRevision:integer('state_revision').notNull().default(sql`1`),
+ maxSources:integer('max_sources').notNull().default(sql`100`),
+ maxCombinations:integer('max_combinations').notNull().default(sql`50`),
+ maxSimulations:integer('max_simulations').notNull().default(sql`50`),
+ minCollectionInterval:integer('min_collection_interval').notNull().default(sql`60`),
+},t=>[
+ primaryKey({columns:[t.id]}),
+]);
+export const trash=sqliteTable('trash',{
+ tenantId:text('tenant_id').notNull(),
+ id:text('id').notNull(),
+ type:text('type').notNull(),
+ name:text('name').notNull(),
+ count:integer('count').notNull(),
+ payload:text('payload').notNull(),
+ createdAt:text('created_at').notNull(),
+ restoredAt:text('restored_at'),
+},t=>[
+ primaryKey({columns:[t.tenantId,t.id]}),
+ index('trash_tenant').on(t.tenantId),
+ foreignKey({columns:[t.tenantId],foreignColumns:[tenants.id]}),
+]);

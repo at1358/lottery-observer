@@ -1,5 +1,7 @@
 # Linux 独立部署
 
+**多租户升级暂不执行**：当前只有阶段1基础设施，尚未完成租户 API、调度和前端接入。不要对生产库执行0009，也不要直接用旧程序打开升级库。完整版本上线必须先配置 HTTPS，再按“加密备份 → 副本演练 → 迁移 → 隔离验证”的顺序操作；所有会话（含 Android）须重新登录，回滚将丢失备份后的写入，并保留7天观察期。详细范围与演练命令见 [TENANCY-STAGE1.md](TENANCY-STAGE1.md)。Sites/Workers 不执行此迁移。
+
 Ubuntu 24.04 和 Rocky Linux 9.x 可直接使用 [发行版部署脚本与操作步骤](INSTALL-UBUNTU-ROCKY.md)，包含系统检查、Node 安装、源码构建、Nginx、systemd、每分钟定时器和更新备份。下面保留手工部署及资料迁移方法；自动脚本使用 `/opt/period-observer/current/` 版本目录，手工示例使用平铺目录，操作时选定一种方式。
 
 本系统提供两个构建目标：原 Sites 托管版本保留现有登录外层和发布流程；Linux 独立版本使用系统用户名、密码、SQLite 和系统定时器，不需要 ChatGPT 登录。

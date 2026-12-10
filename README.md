@@ -1,5 +1,7 @@
 # 期数采集台
 
+**Linux 多租户改造（阶段1，尚未上线）**：已加入 Linux 专用0009迁移、租户上下文与数据仓储、权限模板、安全访问基础模块和隔离测试。现有生产与 Sites 仍为单租户；升级后的数据库会被旧接口明确拒绝，不能把阶段1作为可用的多租户版本部署。范围、测试和后续接入见 [阶段1交付与升级说明](deploy/TENANCY-STAGE1.md)。
+
 Android 客户端源码与构建、安装、签名备份说明见 [android/README.md](android/README.md)。APP 直接连接现有服务器，继续使用网站账号和手机页面，网页功能更新通常无需重新安装 APP。
 
 **Ubuntu 24.04 / Rocky Linux 9 部署**：已提供 `deploy/ubuntu-24.04.sh` 和 `deploy/rocky-9.sh`，支持当前 9.x 稳定维护版本、源码或运行包安装、更新备份与定时服务。[查看部署步骤](deploy/INSTALL-UBUNTU-ROCKY.md)。

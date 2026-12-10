@@ -35,12 +35,23 @@ export async function simulationCandidates(id:string){
  const data=await combinationReportFor(id);return {year:data.plan.year,name:data.plan.name,periods:data.report.periods.map((row:any)=>({issue:row.issue,status:row.status,numbers:row.numbers,errors:row.errors,drawn:!!row.settlement.number}))};
 }
 export async function readSimulations(params=new URLSearchParams()){
- const items=[],combinations=(await list("SELECT value FROM settings WHERE key LIKE 'combinationPlan:%' AND json_extract(value,'$.deletedAt') IS NULL")).map(row=>JSON.parse(row.value)).map(plan=>({id:plan.id,name:plan.name,year:plan.year}));
- for(const plan of await plans()){let pack=await setting(rowsKey(plan.id),{});const combo=await setting('combinationPlan:'+plan.combinationId);if(combo&&!combo.deletedAt&&(pack.engineVersion!==2||pack.combinationRevision!==combo.revision)){try{pack=await refreshSimulation(plan.id,'combination-change');}catch{}}const runtime=await setting(runtimeKey(plan.id),{}),schedule=customMaterialSchedulePlan(plan.schedule,runtime);items.push({...plan,stats:pack.stats||null,lastCheckedAt:pack.lastCheckedAt||null,combinationName:combinations.find(row=>row.id===plan.combinationId)?.name||pack.combinationName||'组合已删除',nextRun:schedule.nextRun,lastRun:runtime.lastRun||null,error:plan.dependencyPaused?'原组合删除后已暂停自动模拟；请重新选择或确认组合':runtime.error||null});}
- const id=params.get('plan');if(!id)return {items,combinations};const plan=await find(id),pack=await setting(rowsKey(id),{rows:[],stats:null}),page=Math.max(1,Math.floor(Number(params.get('page'))||1)),status=params.get('status')||'',pageSize=25;
+ const items=[],packs=new Map(),combinations=(await list("SELECT value FROM settings WHERE key LIKE 'combinationPlan:%' AND json_extract(value,'$.deletedAt') IS NULL")).map(row=>JSON.parse(row.value)).map(plan=>({id:plan.id,name:plan.name,year:plan.year}));
+ for(const plan of await plans()){let pack=await setting(rowsKey(plan.id),{rows:[],stats:null});const combo=await setting('combinationPlan:'+plan.combinationId);if(combo&&!combo.deletedAt&&(pack.engineVersion!==2||pack.combinationRevision!==combo.revision)){try{const combination=await combinationReportFor(plan.combinationId);if(combination.plan.year!==plan.year)throw Error('组合年份已改变');pack={...pack,...buildSimulationLedger(plan,combination.report,await list('SELECT * FROM draws WHERE year=?',plan.year),{combinationRule:combination.simulationRuleHash||combination.algorithmHash,previous:pack}),combinationRevision:combination.plan.revision,engineVersion:2};}catch{}}packs.set(plan.id,pack);const runtime=await setting(runtimeKey(plan.id),{}),schedule=customMaterialSchedulePlan(plan.schedule,runtime);items.push({...plan,stats:pack.stats||null,lastCheckedAt:pack.lastCheckedAt||null,combinationName:combinations.find(row=>row.id===plan.combinationId)?.name||pack.combinationName||'组合已删除',nextRun:schedule.nextRun,lastRun:runtime.lastRun||null,error:plan.dependencyPaused?'原组合删除后已暂停自动模拟；请重新选择或确认组合':runtime.error||null});}
+ const id=params.get('plan');if(!id)return {items,combinations};const plan=await find(id),pack=packs.get(id)||{rows:[],stats:null},page=Math.max(1,Math.floor(Number(params.get('page'))||1)),status=params.get('status')||'',pageSize=25;
  if(status&&!['settled','pending','blocked','skipped','profit','loss','hit','miss'].includes(status))throw Error('模拟结果筛选无效');
  const filtered=pack.rows.filter((row:any)=>!status||row.status===status||row.outcome===status||status==='hit'&&row.hit===true||status==='miss'&&row.hit===false),archives=(await list("SELECT value FROM settings WHERE key LIKE ? ORDER BY json_extract(value,'$.archivedAt') DESC LIMIT 10",'simulationArchive:'+id+':%')).map(row=>JSON.parse(row.value)).map(pack=>({version:pack.version,name:pack.planSnapshot.name,stats:pack.stats,archivedAt:pack.archivedAt}));
  return {items,combinations,plan,stats:pack.stats,rows:filtered.slice((page-1)*pageSize,page*pageSize),count:filtered.length,page,pageSize,lastCheckedAt:pack.lastCheckedAt||null,latestDrawIssue:pack.latestDrawIssue,archives,trend:pack.rows.map((row:any)=>({issue:row.issue,balance:row.balanceCents/100})),runtime:items.find(item=>item.id===id)||null};
+}
+// Former GET repair now belongs to tick. Disabled schedules stay disabled;
+// this only refreshes stored results whose underlying combination changed.
+export async function refreshStaleSimulationResults(){
+ let checked=0,failed=0;
+ for(const plan of await plans()){
+  const pack=await setting(rowsKey(plan.id),{}),combo=await setting('combinationPlan:'+plan.combinationId);
+  if(!combo||combo.deletedAt||pack.engineVersion===2&&pack.combinationRevision===combo.revision)continue;
+  try{await refreshSimulation(plan.id,'combination-change');checked++;}catch(error){failed++;await log('error',`「${plan.name}」历史结果刷新失败：${error instanceof Error?error.message:'未知错误'}`);}
+ }
+ return {checked,failed};
 }
 export async function refreshCombinationSimulations(combinationId:string){const errors=[];let checked=0;for(const plan of (await plans()).filter(p=>p.combinationId===combinationId)){try{await refreshSimulation(plan.id,'combination-save');checked++;}catch(e:any){errors.push(plan.name+'：'+e.message);}}return {checked,errors};}
 export async function refreshEnabledSimulations(year?:number,trigger='draw'){

@@ -4,6 +4,11 @@ import {cpSync,mkdirSync,existsSync,renameSync} from 'node:fs';
 const result=spawnSync(process.execPath,['node_modules/vinext/dist/cli.js','build'],{stdio:'inherit',env:{...process.env,OBSERVER_TARGET:'node'}});
 if(result.status!==0)process.exit(result.status||1);
 if(!existsSync('dist/standalone/server.js'))throw Error('Node standalone output was not generated');
+// Offline Linux upgrade tooling uses native ESM modules outside the server
+// bundle; include its dependencies without changing the D1 migration chain.
+mkdirSync('dist/standalone/lib',{recursive:true});
+cpSync('lib/tenancy','dist/standalone/lib/tenancy',{recursive:true});
+cpSync('lib/password.mjs','dist/standalone/lib/password.mjs');
 mkdirSync('dist-linux',{recursive:true});cpSync('dist/standalone','dist-linux',{recursive:true});cpSync('drizzle','dist-linux/drizzle',{recursive:true});
 cpSync('deploy/tick.mjs','dist-linux/tick.mjs');
 cpSync('deploy/import-backup.mjs','dist-linux/import-backup.mjs');

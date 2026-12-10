@@ -22,7 +22,7 @@ import {ensureRecommendationHistory,recordRecommendationObservation} from './rec
 import {repairKingdomInterpretations} from './kingdom-repair-service';
 import {customMaterialSummaries,customMaterialRankingData,scheduledCustomMaterials} from './custom-material-service';
 import {buildRankingSummary} from './ranking-summary.mjs';
-import {scheduledSimulations} from './simulation-service';
+import {scheduledSimulations,refreshStaleSimulationResults} from './simulation-service';
 import {collectionWindowOpen,nextSourceCollection,nextCollectionDay} from './collection-retry.mjs';
 import {validateSourceScheduleBatch} from './source-schedules.mjs';
 import {scheduledSourceAlerts} from './source-alert-service';
@@ -300,6 +300,7 @@ export async function scheduledDrawUpdate(){
  return dailyDrawUpdate();
 }
 export async function tick(){
+ await ensureRecommendationHistory();
  const stamp=now();let success=0,failed=0;
  const drawResult:any=await scheduledDrawUpdate();if(!drawResult.skipped){success+=drawResult.errors.length?0:1;failed+=drawResult.errors.length;}
  const customMaterials=await scheduledCustomMaterials();if(!customMaterials.skipped){success+=customMaterials.checked||0;failed+=customMaterials.failed||0;}
@@ -321,13 +322,14 @@ export async function tick(){
  await finalizeCollections();
  const [remaining]=await list('SELECT COUNT(*) AS count FROM sources WHERE deleted_batch IS NULL AND enabled=1 AND url<>\'\' AND (next_run IS NULL OR next_run<=?)',now());
  const combinations=await scheduledCombinations();success+=combinations.calculated+combinations.pushed;failed+=combinations.failed;
+ const simulationRepairs=await refreshStaleSimulationResults();failed+=simulationRepairs.failed;
  const simulations=await scheduledSimulations();success+=simulations.checked;failed+=simulations.failed;
  const costLedger=await scheduledCostLedger();failed+=costLedger.failed||0;
  const sourceAlerts=await scheduledSourceAlerts();success+=sourceAlerts.sent;failed+=sourceAlerts.failed;
  const pending=collectionSchedule.enabled===false?0:remaining.count;
  await putSetting('scheduler',{lastRun:now(),success,failed,remaining:pending});
  await log('定时检查',failed?'error':'success',collectionSchedule.enabled===false?'全站自动采集已暂停；开奖同步按原设置运行':`本批检查完成：成功 ${success}，失败 ${failed}，剩余到期栏目 ${pending}`,success);
- return {success,failed,remaining:pending,push:pushResult,combinations,customMaterials,simulations,sourceAlerts,costLedger,probabilityForecasts};
+ return {success,failed,remaining:pending,push:pushResult,combinations,customMaterials,simulations,simulationRepairs,sourceAlerts,costLedger,probabilityForecasts};
 }
 export async function recheckResults(input:any={}){
  const query=new URLSearchParams();let name='全部采集资料';
@@ -338,8 +340,6 @@ export async function recheckResults(input:any={}){
  await finalizeCollections();return verifyStoredResults({name,source:input.source||undefined,year:query.get('year')||undefined});
 }
 export async function state(query:URLSearchParams){
- await ensureRecommendationHistory();
- await finalizeCollections();
  const [sources,ps,drawRows,jobs,rules,drawSource,drawSync,scheduler,collectionSchedule,historySource,historySync,drawSchedule,drawScheduleState,periods,referenceRows]=await Promise.all([
   list('SELECT * FROM sources WHERE deleted_batch IS NULL ORDER BY sort_order,created_at,name'),list('SELECT p.* FROM predictions p JOIN sources s ON s.id=p.source_id WHERE p.deleted_batch IS NULL AND s.deleted_batch IS NULL ORDER BY p.year DESC,p.issue DESC'),list('SELECT * FROM draws ORDER BY year DESC,issue DESC'),list('SELECT * FROM jobs ORDER BY created_at DESC LIMIT 80'),getSetting('rules'),getSetting('drawSource'),getSetting('drawSync'),getSetting('scheduler'),getSetting('collectionSchedule',DEFAULT_SCHEDULE),getSetting('historySource',DEFAULT_HISTORY),getSetting('historySync'),getSetting('drawSchedule',DEFAULT_DRAW_SCHEDULE),getSetting('drawScheduleState'),list("SELECT c.* FROM collection_periods c JOIN sources s ON s.id=c.source_id WHERE c.status='failed' AND c.deleted_batch IS NULL AND s.deleted_batch IS NULL"),list("SELECT value FROM settings WHERE key LIKE 'numberReference:%'")]);
  const annualReferences=new Map(referenceRows.map(r=>{const p=JSON.parse(r.value);return [p.year,p];}));
@@ -375,7 +375,7 @@ export async function revise(predictionId:string,raw:string,kind:string){
  await db().batch([stmt("INSERT INTO revisions(id,prediction_id,raw,created_at,change_type) VALUES(?,?,?,?,'audit')",id(),p.id,'[人工解析修正]\n'+raw,now()),stmt('UPDATE predictions SET latest_raw=COALESCE(latest_raw,raw),latest_parsed=COALESCE(latest_parsed,parsed),latest_kind=COALESCE(latest_kind,kind),parsed=?,kind=?,historical=1,changed=changed|2 WHERE id=?',JSON.stringify(parsed),kind,p.id)]);return {parsed};
 }
 export async function snapshot(sourceId:string){const [r]=await list('SELECT x.* FROM snapshots x JOIN sources s ON s.id=x.source_id WHERE x.source_id=? AND s.deleted_batch IS NULL ORDER BY x.created_at DESC LIMIT 1',sourceId);return r;}
-export async function history(predictionId:string){await ensureRecommendationHistory();return (await list("SELECT r.* FROM revisions r JOIN predictions p ON p.id=r.prediction_id JOIN sources s ON s.id=p.source_id WHERE r.prediction_id=? AND p.deleted_batch IS NULL AND s.deleted_batch IS NULL AND r.change_type<>'annotation' ORDER BY r.created_at,r.rowid",predictionId)).map(r=>({...r,metadata:r.metadata?JSON.parse(r.metadata):null}));}
+export async function history(predictionId:string){return (await list("SELECT r.* FROM revisions r JOIN predictions p ON p.id=r.prediction_id JOIN sources s ON s.id=p.source_id WHERE r.prediction_id=? AND p.deleted_batch IS NULL AND s.deleted_batch IS NULL AND r.change_type<>'annotation' ORDER BY r.created_at,r.rowid",predictionId)).map(r=>({...r,metadata:r.metadata?JSON.parse(r.metadata):null}));}
 async function syncMacauSocket(config:any){
  const frame=await download(config.frameUrl||'https://tbjl.sxhwqc.com:2025/am.html');
  const match=frame.text.match(/(?:let|const|var)\s+serverUrl\s*=\s*['"](wss:\/\/[^'"]+)['"]/g)?.filter(s=>!s.includes('webapi.'));

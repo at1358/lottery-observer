@@ -32,6 +32,7 @@ const nr=(await api('history?id='+n.id)).filter(r=>r.change_type==='prediction')
 assert.ok((await api('state?changes=after_draw')).rows.some(r=>r.id===n.id));assert.equal((await api('state?source='+numeric.id+'&changes=after_draw')).count,1);
 // Classify an old raw-only result update without deleting any legacy evidence.
 const legacy=await api('source',{name:'QA 旧版仅补开奖',year:2026,kind:'杀尾',url:'',selector:'auto',interval:60,enabled:false});await api('crawl',{id:legacy.id,text:'342期杀尾【4尾】开？00准'});const l=(await api('state?source='+legacy.id)).rows[0],legacyId=crypto.randomUUID();db.prepare('INSERT INTO revisions(id,prediction_id,raw,created_at) VALUES(?,?,?,?)').run(legacyId,l.id,'342期杀尾【4尾】开狗21中',new Date().toISOString());db.prepare('UPDATE predictions SET changed=changed|1 WHERE id=?').run(l.id);
+await api('tick',{}); // Legacy maintenance runs through the updater, never GET.
 assert.equal((await api('state?source='+legacy.id)).rows[0].latest_version,0);assert.equal((await api('history?id='+l.id)).length,0);assert.equal(db.prepare('SELECT change_type FROM revisions WHERE id=?').get(legacyId).change_type,'annotation');
 // Before-draw edits are versioned but do not receive the after-draw history tag.
 const early=await api('source',{name:'QA 开奖前修改',year:2026,kind:'杀尾',url:'',selector:'auto',interval:60,enabled:false});await api('crawl',{id:early.id,text:'343期杀尾【1尾】'});await api('crawl',{id:early.id,text:'343期杀尾【2尾】'});await api('draw',{year:2026,issue:343,number:11,zodiac:'猴',drawnAt:new Date().toISOString()});const er=(await api('state?source='+early.id)).rows[0];assert.equal(er.retroactive,0);assert.equal((await api('history?id='+er.id))[0].metadata.afterDraw,false);
@@ -40,5 +41,6 @@ const repaired=await api('source',{name:'QA 人工解析修正不算改料',year
 // Existing discovery-time snapshots survive later draw corrections and legacy cleanup.
 await api('draw',{year:2026,issue:341,number:45,zodiac:'狗',drawnAt:new Date().toISOString()});
 db.prepare('INSERT INTO revisions(id,prediction_id,raw,created_at) VALUES(?,?,?,?)').run(crypto.randomUUID(),n.id,modified.replace('羊12中','狗45准'),new Date().toISOString());
+await api('tick',{});
 const frozen=(await api('state?source='+numeric.id)).rows[0];assert.equal(frozen.verdict.status,'win');assert.equal(frozen.firstResult.verdict.status,'loss');const frozenVersions=(await api('history?id='+n.id)).filter(r=>r.change_type==='prediction');assert.equal(frozenVersions.length,1);assert.equal(frozenVersions[0].metadata.verdict.status,'win');
 assert.equal(db.prepare('PRAGMA integrity_check').get().integrity_check,'ok');db.close();console.log('PASS: source identity relocation, changed iframe entry point, strict opt-out, semantic versions, result-only exclusion, first-result retention, reversal/concurrent dedupe, legacy classification and before/after-draw filtering.');
