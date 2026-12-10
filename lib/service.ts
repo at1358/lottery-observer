@@ -23,6 +23,7 @@ import {repairKingdomInterpretations} from './kingdom-repair-service';
 import {customMaterialSummaries,customMaterialRankingData,scheduledCustomMaterials} from './custom-material-service';
 import {buildRankingSummary} from './ranking-summary.mjs';
 import {scheduledSimulations,refreshStaleSimulationResults} from './simulation-service';
+import {DEFAULT_OVERVIEW_DISPLAY} from './legacy-defaults.mjs';
 import {collectionWindowOpen,nextSourceCollection,nextCollectionDay} from './collection-retry.mjs';
 import {validateSourceScheduleBatch} from './source-schedules.mjs';
 import {scheduledSourceAlerts} from './source-alert-service';
@@ -364,7 +365,7 @@ export async function state(query:URLSearchParams){
  const nextCollection=sources.filter(s=>s.enabled&&s.next_run).map(s=>s.next_run).sort()[0]||null;
  const rankingSummary=query.get('view')==='ranking'?buildRankingSummary({sources,predictions:all,materials:await customMaterialRankingData(),draws,expected:await getSetting('expectedDrawPeriods',{}),year:query.get('year')||'',selection:await getSetting('rankingSummarySelection',{})}):undefined;
  if(rankingSummary&&forecasts){const customs=new Map((await customMaterialSummaries(true)).map(p=>[p.id,p]));for(const group of rankingSummary.groups)for(const row of group.rows)Object.assign(row,{probabilityForecast:row.origin==='custom'?customs.get(row.id)?.probabilityForecast:rank.find(s=>s.id===row.id)?.probabilityForecast});Object.assign(rankingSummary,{forecastAutomation:forecasts.automation});}
- return {forecastAutomation:forecasts?.automation,runtime:(env as any).AUTH_MODE==='standalone'?'standalone':'sites',customMaterials:await customMaterialSummaries(),rankingSummary,overviewDisplay:await getSetting('overviewDisplay',{range:20,chart:'area',showLoss:true}),folders:await listFolders(),trash:await trashList(),sources:rank,ranking,rows:filtered.slice((page-1)*pageSize,page*pageSize),count:filtered.length,page,pageSize,stats,global:statistics(all),draws,jobs,rules,drawSource,drawSync,scheduler,trend,collectionSchedule,historySource,historySync,drawSchedule,drawScheduleState,scheduleInfo:{nextRun:nextCollection,estimatedRun:nextCollection?estimatedExecution(nextCollection,Date.now(),(env as any).AUTH_MODE==='standalone'?'standalone':'sites'):null,nextCheck:estimatedExecution(now(),Date.now(),(env as any).AUTH_MODE==='standalone'?'standalone':'sites')}};
+ return {forecastAutomation:forecasts?.automation,runtime:(env as any).AUTH_MODE==='standalone'?'standalone':'sites',customMaterials:await customMaterialSummaries(),rankingSummary,overviewDisplay:await getSetting('overviewDisplay',DEFAULT_OVERVIEW_DISPLAY),folders:await listFolders(),trash:await trashList(),sources:rank,ranking,rows:filtered.slice((page-1)*pageSize,page*pageSize),count:filtered.length,page,pageSize,stats,global:statistics(all),draws,jobs,rules,drawSource,drawSync,scheduler,trend,collectionSchedule,historySource,historySync,drawSchedule,drawScheduleState,scheduleInfo:{nextRun:nextCollection,estimatedRun:nextCollection?estimatedExecution(nextCollection,Date.now(),(env as any).AUTH_MODE==='standalone'?'standalone':'sites'):null,nextCheck:estimatedExecution(now(),Date.now(),(env as any).AUTH_MODE==='standalone'?'standalone':'sites')}};
 }
 export async function revise(predictionId:string,raw:string,kind:string){
  await finalizeCollections();

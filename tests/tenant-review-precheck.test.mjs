@@ -34,6 +34,7 @@ test('readonly precheck reports all requested findings without DB, backup, lock,
 test('precheck CLI needs no TTY, password or backup directory and returns structural/DNS issues as JSON',async()=>{
   const f=await legacyFixture();try{
     f.db.exec('PRAGMA journal_mode=WAL');
+    f.db.prepare('INSERT INTO settings VALUES(?,?)').run('historySource',JSON.stringify({enabled:false}));
     f.db.prepare('UPDATE sources SET url=?').run('http://127.0.0.1/');f.db.close();
     const result=spawnSync(process.execPath,['deploy/migrate-linux-tenancy.mjs','--database',f.file,'--promote-user','admin','--precheck'],{encoding:'utf8'});
     assert.equal(result.status,2,result.stderr);const report=JSON.parse(result.stdout);assert.equal(report.mode,'precheck');assert.equal(report.urlCheck.findings[0].status,'blocked');

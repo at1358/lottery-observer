@@ -9,6 +9,7 @@ if(!existsSync('dist/standalone/server.js'))throw Error('Node standalone output 
 mkdirSync('dist/standalone/lib',{recursive:true});
 cpSync('lib/tenancy','dist/standalone/lib/tenancy',{recursive:true});
 cpSync('lib/password.mjs','dist/standalone/lib/password.mjs');
+cpSync('lib/legacy-defaults.mjs','dist/standalone/lib/legacy-defaults.mjs');
 mkdirSync('dist-linux',{recursive:true});cpSync('dist/standalone','dist-linux',{recursive:true});cpSync('drizzle','dist-linux/drizzle',{recursive:true});
 cpSync('deploy/tick.mjs','dist-linux/tick.mjs');
 cpSync('deploy/import-backup.mjs','dist-linux/import-backup.mjs');
