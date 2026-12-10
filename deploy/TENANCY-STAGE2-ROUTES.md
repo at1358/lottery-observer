@@ -71,7 +71,7 @@
 | `POST /api/custom-materials/recheck` | custom.run | `HTTP-POST-custom-materials/recheck` |
 | `POST /api/cost-ledger/settings` | cost.create / edit | `HTTP-POST-cost-ledger/settings` |
 | `POST /api/cost-ledger/entry` | cost.create / edit | `HTTP-POST-cost-ledger/entry` |
-| `POST /api/cost-ledger/void` | cost.delete | `HTTP-POST-cost-ledger/void` |
+| `POST /api/cost-ledger/void` | 作废 cost.delete；恢复 cost.restore | `HTTP-POST-cost-ledger/void` |
 | `POST /api/cost-ledger/recalculate` | cost.run | `HTTP-POST-cost-ledger/recalculate` |
 | `POST /api/simulations/delete` | simulation.delete | `HTTP-POST-simulations/delete` |
 | `POST /api/simulations/save` | simulation.create / edit + simulation.run | `HTTP-POST-simulations/save` |
@@ -126,6 +126,7 @@
 | `GET /api/platform/permissions` | 仅超级管理员，租户调用审计 | `HTTP-PLATFORM-GET platform/permissions` |
 | `GET /api/platform/audit` | 仅超级管理员，租户调用审计 | `HTTP-PLATFORM-GET platform/audit` |
 | `GET /api/platform/summary` | 仅超级管理员，租户调用审计 | `HTTP-PLATFORM-GET platform/summary` |
+| `GET /api/platform/records` | 仅超级管理员，租户调用审计 | `HTTP-PLATFORM-GET platform/records` |
 | `POST /api/platform/tenants/create` | 仅超级管理员，租户调用审计 | `HTTP-PLATFORM-POST platform/tenants/create` |
 | `POST /api/platform/tenants/update` | 仅超级管理员，租户调用审计 | `HTTP-PLATFORM-POST platform/tenants/update` |
 | `POST /api/platform/users/delete` | 仅超级管理员，租户调用审计 | `HTTP-PLATFORM-POST platform/users/delete` |

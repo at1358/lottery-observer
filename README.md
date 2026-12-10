@@ -1,5 +1,7 @@
 # 期数采集台
 
+**Linux多租户开发进度**：调度公平性补正180d66d已推送，阶段4提供权限矩阵、租户视角、全部租户只读列表与带租户列CSV。详见[阶段4文件与验证](deploy/TENANCY-STAGE4.md)、[调度补正](deploy/TENANCY-SCHEDULER-FAIRNESS.md)。阶段5加密产品备份及阶段6最终升级验收尚未完成，生产不部署、不迁移，就绪开关不开放。以下阶段3及更早段落保留为历史。
+
 **Linux多租户阶段3（待审，未上线）**：[逐租户巡检、网络限频、测试与剩余阶段](deploy/TENANCY-STAGE3.md)。阶段2审阅补正已提交9cabf39：[修正清单](deploy/TENANCY-STAGE2-REVIEW.md)、[全仓共享状态审计](deploy/TENANCY-MODULE-STATE.md)、[生产行数合成性能对比](deploy/TENANCY-PERFORMANCE.md)。生产未部署、未迁移，全部阶段验收标记未写入生产。
 
 **阶段2历史交付**：后端路由权限、租户隔离、统一SSRF传输与真实HTTP验收见[阶段2记录](deploy/TENANCY-STAGE2.md)、[完整路由权限测试矩阵](deploy/TENANCY-STAGE2-ROUTES.md)。当前进度以上方阶段3交付为准，完整界面与产品加密备份仍待后续阶段，禁止直接升级生产。

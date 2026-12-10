@@ -4,9 +4,8 @@
 
 | 文件:行 | 名称 | 隔离/安全依据 |
 | --- | --- | --- |
-| deploy/tick-driver.mjs:3 | pause | 函数定义，Map/Set/Promise在每次调用内创建；没有共享结果缓存 |
-| lib/tenancy/tick-work.mjs:2 | tickTasks | AsyncLocalStorage按异步调用链绑定并隔离，缺失上下文拒绝；不作为默认租户 |
 | deploy/migrate-linux-tenancy.mjs:7 | flags | 构建/检查/离线工具的进程内常量或运行状态，不承载生产租户请求 |
+| deploy/tick-driver.mjs:3 | pause | 函数定义，Map/Set/Promise在每次调用内创建；没有共享结果缓存 |
 | deploy/tick.mjs:5 | result | systemd每次启动的独立CLI进程，仅累计失败状态以排空其他租户队列；不缓存租户数据/会话，不与服务进程共享 |
 | lib/combination-service.ts:29 | customIds | 函数定义，Map/Set/Promise在每次调用内创建；没有共享结果缓存 |
 | lib/connector-context.ts:6 | bindings | AsyncLocalStorage按异步调用链绑定并隔离，缺失上下文拒绝；不作为默认租户 |
@@ -16,12 +15,12 @@
 | lib/runtime-node.mjs:16 | database | 统一连接/无租户结果的访问器；每次业务执行重新核验上下文和tenant_id |
 | lib/runtime-node.mjs:16 | accounts | 统一连接/无租户结果的访问器；每次业务执行重新核验上下文和tenant_id |
 | lib/runtime-node.mjs:16 | access | 统一连接/无租户结果的访问器；每次业务执行重新核验上下文和tenant_id |
-| lib/runtime-node.mjs:108 | publicFetch | 仅后台租户租约上下文启用的匿名GET字节缓存；逐跳DNS重验、15秒/8MB/64项，POST/Webhook与手工请求不缓存，无租户业务结果 |
+| lib/runtime-node.mjs:109 | publicFetch | 仅后台租户租约上下文启用的匿名GET字节缓存；逐跳DNS重验、15秒/8MB/64项，POST/Webhook与手工请求不缓存，无租户业务结果 |
 | lib/tenancy/context.mjs:5 | contexts | WeakMap的键是不可伪造能力；会话/租户/权限每次重验，不缓存查询结果 |
 | lib/tenancy/http-access.mjs:11 | tenantFields | 仅模块内固定策略集合，不写入租户数据，不在请求中修改 |
 | lib/tenancy/permissions.mjs:26 | known | 仅模块内固定策略集合，不写入租户数据，不在请求中修改 |
 | lib/tenancy/permissions.mjs:27 | restrictedOperatorMenus | 仅模块内固定策略集合，不写入租户数据，不在请求中修改 |
-| lib/tenancy/platform-store.mjs:6 | summaryTables | 仅模块内固定策略集合，不写入租户数据，不在请求中修改 |
+| lib/tenancy/platform-store.mjs:9 | summaryTables | 仅模块内固定策略集合，不写入租户数据，不在请求中修改 |
 | lib/tenancy/request-context.mjs:5 | requests | AsyncLocalStorage按异步调用链绑定并隔离，缺失上下文拒绝；不作为默认租户 |
 | lib/tenancy/request-context.mjs:6 | identities | AsyncLocalStorage按异步调用链绑定并隔离，缺失上下文拒绝；不作为默认租户 |
 | lib/tenancy/scoped-sql.mjs:4 | privateTables | 仅模块内固定策略集合，不写入租户数据，不在请求中修改 |
@@ -29,6 +28,7 @@
 | lib/tenancy/scoped-sql.mjs:5 | reserved | 仅模块内固定策略集合，不写入租户数据，不在请求中修改 |
 | lib/tenancy/settings-registry.mjs:22 | fixed | 仅模块内固定策略集合，不写入租户数据，不在请求中修改 |
 | lib/tenancy/socket-context.mjs:5 | storage | AsyncLocalStorage按异步调用链绑定并隔离，缺失上下文拒绝；不作为默认租户 |
+| lib/tenancy/tick-work.mjs:2 | tickTasks | AsyncLocalStorage按异步调用链绑定并隔离，缺失上下文拒绝；不作为默认租户 |
 | scripts/audit-module-state.mjs:2 | files | 构建/检查/离线工具的进程内常量或运行状态，不承载生产租户请求 |
 | scripts/check-network-boundaries.mjs:4 | transports | 构建/检查/离线工具的进程内常量或运行状态，不承载生产租户请求 |
 | scripts/check-stage2-lint.mjs:7 | files | 构建/检查/离线工具的进程内常量或运行状态，不承载生产租户请求 |
@@ -216,6 +216,6 @@
 | tests/trash-purge-workflow.mjs:2 | cookie | 仅隔离测试进程的夹具/会话/模拟记录，不被生产构建导入 |
 | tests/trash-purge-workflow.mjs:27 | responses | 仅隔离测试进程的夹具/会话/模拟记录，不被生产构建导入 |
 
-补充闭包审计：readiness.createReadinessGuard持有只读SQLite连接，只查询全局schema及阶段验收标记，不读取租户业务记录；连接候选始终逐请求校验和绑定。publicResponseCache闭包仅保留有界匿名GET字节，键为SHA256，15秒/64项/8MB，不保留租户、Cookie、Webhook或解析结果，命中仍重验DNS；publicConnectionGate只持有URL摘要和限频时间，最多128个活动项且不接收Webhook。tick-coordinator的计时器逐任务finally释放，租约/重试写入该租户settings。租户修复Map不保存结果或账号信息。静态策略Set仅内部使用，未提供修改接口。
+补充闭包审计：readiness.createReadinessGuard持有只读SQLite连接，只查询全局schema及阶段验收标记，不读取租户业务记录；连接候选始终逐请求校验和绑定。publicResponseCache闭包仅保留有界匿名GET字节，键为SHA256，15秒/64项/8MB，不保留租户、Cookie、Webhook或解析结果，命中仍重验DNS；publicConnectionGate只持有URL摘要和限频时间，最多128个活动项且不接收Webhook。tick-coordinator的计时器逐任务finally释放，租约/重试写入该租户settings。租户修复Map不保存结果或账号信息。React权限Context的模块默认值为null，用户值仅在每个Provider树内传入，不缓存账号或权限；tick驱动的active/started/nextAt仅属于单次runTickRound调用，finally停止计时器并释放等待，不跨轮保存租户业务值。静态策略Set仅内部使用，未提供修改接口。
 
 该清单覆盖业务代码、构建工具和测试，不将测试里的cookie/夹具误认为生产缓存。后续新增共享缓存须单独登记租户边界。

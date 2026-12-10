@@ -33,9 +33,9 @@ export function useMobileMenu(){
  return {open,setOpen,sidebarRef,triggerRef};
 }
 
-export function MobileBottomNavigation({view,onNavigate,onMenu}:{view:string,onNavigate:(view:string)=>void,onMenu:()=>void}){
+export function MobileBottomNavigation({view,onNavigate,onMenu,canView=()=>true}:{view:string,onNavigate:(view:string)=>void,onMenu:()=>void,canView?:(view:string)=>boolean}){
  return <nav className="mobile-bottom-nav" aria-label="手机常用导航">
-  {([['sources','数据源管理',Globe2],['self-materials','自建资料',FilePlus2],['combinations','组合',Calculator],['ranking','排行',BarChart3]] as const).map(([key,label,Icon])=><button key={key} aria-current={view===key||key==='combinations'&&view==='quick-combinations'?'page':undefined} onClick={()=>onNavigate(key)}><Icon size={20}/><span>{label}</span></button>)}
+  {([['sources','数据源管理',Globe2],['self-materials','自建资料',FilePlus2],['combinations','组合',Calculator],['ranking','排行',BarChart3]] as const).filter(([key])=>canView(key)||key==='combinations'&&canView('quick-combinations')).map(([key,label,Icon])=><button key={key} aria-current={view===key||key==='combinations'&&view==='quick-combinations'?'page':undefined} onClick={()=>onNavigate(key==='combinations'&&!canView(key)?'quick-combinations':key)}><Icon size={20}/><span>{label}</span></button>)}
   <button onClick={onMenu} aria-label="打开更多工作台菜单"><Menu size={20}/><span>更多</span></button>
  </nav>;
 }

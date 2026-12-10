@@ -20,7 +20,7 @@ const dynamic={
  'trash.restore':'trash.restore + 原对象菜单.edit（快速计算按已存workspace）',
  'trash.purge':'trash.purge + 全部选中对象原菜单.delete',
  'wecom.edit':'wecom.edit；启用另需 wecom.run','simulation.edit':'simulation.edit + simulation.run（保存选择立即重算）',
- '@cost.save':'cost.create / edit','@cost.entry':'cost.create / edit','@draw.save':'draws.create / edit',
+ '@cost.void':'作废 cost.delete；恢复 cost.restore','@cost.save':'cost.create / edit','@cost.entry':'cost.create / edit','@draw.save':'draws.create / edit',
  platform:'仅超级管理员身份；租户账号拒绝并审计',public:'公共认证；不得指定/提升租户身份',self:'仅本人当前密码；他人重置走平台接口',service:'受保护服务入口；tick仅机器令牌可scope=all-tenants并逐租户租约，service见逐operation',
 };
 const point=value=>dynamic[value]||value;

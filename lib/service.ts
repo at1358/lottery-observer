@@ -377,7 +377,7 @@ export async function state(query:URLSearchParams){
  if(query.get('changes')==='after_draw')filtered=filtered.filter(p=>!!p.retroactive);if(query.get('changes')==='any')filtered=filtered.filter(p=>p.latest_version>0);
  if(query.get('cohort')==='forward')filtered=filtered.filter(p=>!p.backtest);if(query.get('cohort')==='backtest')filtered=filtered.filter(p=>p.backtest);
  const stats=statistics(filtered);const ranking=sources.map(s=>({...s,stats:statistics(filtered.filter(p=>p.source_id===s.id))})).filter(s=>s.stats.total>0).sort((a,b)=>(b.stats.rate??-1)-(a.stats.rate??-1));if(query.get('status'))filtered=filtered.filter(p=>p.verdict.status===query.get('status'));
- const forecasts=['sources','ranking'].includes(query.get('view')||'')?await probabilityForecastState():null;
+ const forecasts=['sources','ranking','forecast'].includes(query.get('view')||'')?await probabilityForecastState():null;
  if(forecasts)for(const item of ranking)Object.assign(item,{probabilityForecast:forecasts.forItem(item,'collected')});
  const rank=sources.map(s=>({...s,stats:statistics(all.filter(p=>p.source_id===s.id)),...(forecasts?{probabilityForecast:forecasts.forItem(s,'collected')}:{})}));
  const page=Math.max(1,+query.get('page')!||1),pageSize=25;

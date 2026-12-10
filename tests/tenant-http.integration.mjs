@@ -168,7 +168,7 @@ test('HTTP-REVIEW enabling outbound plans and save-triggered calculations requir
   }}finally{override();}
 });
 test('HTTP-STATE-FIELDS exact fields for three templates and every owned menu deny; unknown fields are never returned',async()=>{
- const full='collectionSchedule count customMaterials drawSchedule drawScheduleState drawSource drawSync draws folders forecastAutomation global historySource historySync jobs overviewDisplay page pageSize ranking rankingSummary rows rules runtime scheduleInfo scheduler sources stats trash trend'.split(' ').sort();
+ const full='collectionSchedule count customMaterials drawSchedule drawScheduleState drawSource drawSync draws folders forecastAutomation global historySource historySync jobs overviewDisplay page pageSize ranking rankingSummary rows rules runtime scheduleInfo scheduler sourceCatalog sources stats trash trend'.split(' ').sort();
  const keys=value=>Object.keys(value).sort();
  for(const template of ROLE_TEMPLATES){
   const id='fields-'+template.role;fixture.db.prepare('INSERT INTO app_users(id,username,name,password_hash,role,enabled,created_at,user_kind,tenant_id,template_id,permission_overrides) VALUES(?,?,?,?,?,1,?,?,?,?,?)').run(id,id,id,fixture.hash,template.role,'now','tenant','b',template.id,'{}');
@@ -178,7 +178,7 @@ test('HTTP-STATE-FIELDS exact fields for three templates and every owned menu de
  try{for(const [menu,fields] of Object.entries(STATE_FIELDS)){
    fixture.db.prepare('UPDATE app_users SET permission_overrides=? WHERE id=?').run(JSON.stringify({[menu+'.view']:'deny'}),'b-review');
    const view=menu==='sources'?'archive':'sources',result=await request('GET','state?view='+view,undefined,'review');assert.equal(result.status,200,result.text);
-   const removed=new Set(fields.filter(field=>field!=='stats'));assert.deepEqual(keys(result.value),full.filter(field=>!removed.has(field)),menu);
+   const shared=new Set(Object.entries(STATE_FIELDS).filter(([key])=>key!==menu).flatMap(([,value])=>value)),removed=new Set(fields.filter(field=>!shared.has(field)));assert.deepEqual(keys(result.value),full.filter(field=>!removed.has(field)),menu);
   }}finally{fixture.db.prepare('UPDATE app_users SET permission_overrides=? WHERE id=?').run('{}','b-review');}
  const granted=effectivePermissions(ROLE_TEMPLATES[0].permissions);assert.deepEqual(keys(stateFields(Object.fromEntries([...full,'futureSecret','futureLease'].map(k=>[k,true])),p=>granted.includes(p))),full);
 });
@@ -191,4 +191,29 @@ test('HTTP-PERMISSIONS platform-granted custom overrides beat role names and cha
  const before=(await request('GET','state?view=sources')).status;assert.equal(before,200);
  const quota=await request('POST','platform/tenants/update',{id:'b',quotas:{max_sources:30}},'platform');assert.equal(quota.status,200,quota.text);
  assert.equal((await request('GET','state?view=sources')).status,200,'quota-only updates must preserve sessions');
+});
+
+
+test('HTTP-STAGE4 platform records/CSV aggregate selected tenants readonly, forbid tenant users, and audit access',async()=>{
+ for(const kind of ['sources','materials','draws','statistics','ranking','ledgers']){
+  await deniedCase('GET','platform/records?kind='+kind,undefined,'b');
+  const before=businessHash(),r=await request('GET','platform/records?kind='+kind,undefined,'platform');assert.equal(r.status,200,r.text);assert.equal(businessHash(),before);assert.ok(r.value.columns.includes('tenant_name'));assert.ok(r.value.rows.every(row=>row.tenant_id&&row.tenant_name));
+  let sum=0;for(const tenantId of ['default','b']){const selected=await request('GET','platform/records?kind='+kind+'&tenantId='+tenantId,undefined,'platform');assert.equal(selected.status,200);sum+=selected.value.total;assert.ok(selected.value.rows.every(row=>row.tenant_id===tenantId));}assert.equal(sum,r.value.total);if(kind==='ranking'){const own=(await request('GET','state?view=sources')).value.sources;for(const source of own){const row=r.value.rows.find(item=>item.tenant_id==='b'&&item.name===source.name);for(const key of ['total','win','loss','settled','rate','errorRate','collectionFailed','pending','review'])assert.equal(row[key],source.stats[key],key);}}
+  const csv=await request('GET','platform/records?kind='+kind+'&format=csv',undefined,'platform');assert.equal(csv.status,200);assert.match(csv.response.headers.get('Content-Type'),/^text[/]csv/);assert.ok(csv.text.includes('tenant_name'));
+ }
+ await deniedCase('GET','platform/records?tenantId=default&format=csv',undefined,'b');
+ assert.ok(fixture.db.prepare("SELECT 1 FROM platform_audit_logs WHERE action='all-tenants-records'").get());
+ const r=await request('GET','state?view=archive',undefined,'b');for(const source of r.value.sourceCatalog)assert.deepEqual(Object.keys(source).sort(),['id','name','kind','year','folder_id','stats'].sort());
+});
+
+
+test('HTTP-STAGE4 export JSON needs export permission; cost restore uses its own point',async()=>{
+ const overrides=value=>fixture.db.prepare('UPDATE app_users SET permission_overrides=? WHERE id=?').run(JSON.stringify(value),'b-review');
+ try{
+  overrides({'materials.export':'deny'});await deniedCase('GET','state?view=archive&format=export-json',undefined,'review');assert.equal((await request('GET','state?view=archive',undefined,'review')).status,200);
+  overrides({'cost.delete':'deny'});let row=(await request('GET','cost-ledger')).value.rows[0];await deniedCase('POST','cost-ledger/void',{id:row.id,revision:row.revision,voided:true},'review');
+  let r=await request('POST','cost-ledger/void',{id:row.id,revision:row.revision,voided:true});assert.equal(r.status,200,r.text);row=r.value.entry;
+  overrides({'cost.restore':'deny'});await deniedCase('POST','cost-ledger/void',{id:row.id,revision:row.revision,voided:false},'review');
+  overrides({'cost.delete':'deny'});r=await request('POST','cost-ledger/void',{id:row.id,revision:row.revision,voided:false},'review');assert.equal(r.status,200,r.text);
+ }finally{overrides({});}
 });
