@@ -1,0 +1,6 @@
+#!/usr/bin/env node
+import {readFileSync,mkdirSync,writeFileSync,renameSync,unlinkSync} from 'node:fs';import {X509Certificate,randomUUID} from 'node:crypto';import path from 'node:path';import {fileURLToPath} from 'node:url';
+export function recordCertificateReload({certificate='/etc/letsencrypt/live/8.134.37.202/fullchain.pem',directory='/var/lib/period-observer-cert-monitor',now=Date.now()}={}){
+ const cert=new X509Certificate(readFileSync(certificate));if(cert.checkIP('8.134.37.202')!=='8.134.37.202')throw Error('CERTIFICATE_INVALID');const receipt={version:1,at:new Date(now).toISOString(),fingerprint:cert.fingerprint256,expiresAt:new Date(cert.validTo).toISOString()};mkdirSync(directory,{recursive:true,mode:0o700});const temporary=path.join(directory,'.reload-'+randomUUID());try{writeFileSync(temporary,JSON.stringify(receipt),{flag:'wx',mode:0o600});renameSync(temporary,path.join(directory,'reload-receipt.json'));}finally{try{unlinkSync(temporary);}catch{}}return receipt;
+}
+if(process.argv[1]===fileURLToPath(import.meta.url)){try{if(process.argv.length!==2)throw Error('ARGS');recordCertificateReload();console.log('IP certificate loaded; non-secret renewal receipt updated');}catch{console.error('IP certificate reload receipt failed');process.exitCode=1;}}

@@ -3,7 +3,7 @@ Description=Check IP TLS certificate expiry (3 day threshold)
 OnFailure=period-observer-cert-alert@%n.service
 [Service]
 Type=oneshot
-ExecStart=/opt/period-observer-node/current/bin/node /opt/period-observer/current/deploy/check-ip-certificate.mjs
+ExecStart=/opt/period-observer-node/current/bin/node /opt/period-observer-cert-monitor/deploy/check-ip-certificate.mjs
 NoNewPrivileges=true
 ProtectSystem=strict
 PrivateTmp=true

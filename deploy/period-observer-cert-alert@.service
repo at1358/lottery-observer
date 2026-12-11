@@ -1,6 +1,14 @@
 [Unit]
-Description=Local alert for failed IP TLS certificate check
+Description=Independent host certificate alert (no tenant webhook)
 [Service]
 Type=oneshot
-ExecStart=/usr/bin/logger -p daemon.alert -t period-observer-tls "ALERT: %i failed; check IP certificate expiry and renewal immediately"
-ExecStart=/usr/bin/wall -n "Period Observer TLS ALERT: IP certificate check failed; inspect journalctl -u period-observer-cert-check.service"
+EnvironmentFile=-/etc/period-observer-cert-alert.env
+StateDirectory=period-observer-cert-monitor
+StateDirectoryMode=0700
+UMask=0077
+ExecStart=-/usr/bin/logger -p daemon.alert -t period-observer-tls "ALERT: %i failed; check IP certificate expiry and renewal immediately"
+ExecStart=-/usr/bin/wall -n "Period Observer TLS ALERT: certificate check or renewal failed; inspect certificate unit logs"
+ExecStart=/usr/bin/flock -w 15 /var/lib/period-observer-cert-monitor/alert.lock /opt/period-observer-node/current/bin/node /opt/period-observer-cert-monitor/deploy/cert-alert.mjs %i
+NoNewPrivileges=true
+ProtectSystem=strict
+PrivateTmp=true

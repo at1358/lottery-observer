@@ -1,0 +1,6 @@
+[Unit]
+Description=Renew short-lived IP certificate without touching the application
+OnFailure=period-observer-cert-alert@%n.service
+[Service]
+Type=oneshot
+ExecStart=/snap/bin/certbot renew --cert-name 8.134.37.202 --quiet

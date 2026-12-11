@@ -1,0 +1,26 @@
+# Insert INSIDE both Window-A server blocks only after replacing TESTER_IPV4.
+# No public latest.json or production APK is overwritten.
+location = /app-downloads/latest.json {
+    if ($remote_addr = TESTER_IPV4) { rewrite ^ /_observer_apk_test/latest.json last; }
+    alias /var/www/period-observer-app/latest.json;
+    default_type application/json;
+    add_header Cache-Control "no-store" always;
+    limit_except GET HEAD { deny all; }
+}
+location = /_observer_apk_test/latest.json {
+    internal;
+    allow TESTER_IPV4;
+    deny all;
+    alias /var/www/period-observer-apk-test/latest.json;
+    default_type application/json;
+    add_header Cache-Control "no-store" always;
+    limit_except GET HEAD { deny all; }
+}
+location = /app-downloads/PeriodObserver-1.2.0.apk {
+    allow TESTER_IPV4;
+    deny all;
+    alias /var/www/period-observer-apk-test/PeriodObserver-1.2.0.apk;
+    default_type application/vnd.android.package-archive;
+    add_header X-Content-Type-Options nosniff always;
+    limit_except GET HEAD { deny all; }
+}

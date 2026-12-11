@@ -4,6 +4,11 @@
 
 | 文件:行 | 名称 | 隔离/安全依据 |
 | --- | --- | --- |
+| tests/fixtures/window-a-local-network.mjs:4 | denied | 仅隔离测试进程的夹具/会话/模拟记录，不被生产构建导入 |
+| tests/window-a-legacy-workflow.mjs:7 | app | 仅隔离测试进程的夹具/会话/模拟记录，不被生产构建导入 |
+| tests/window-a-legacy-workflow.mjs:7 | proxy | 仅隔离测试进程的夹具/会话/模拟记录，不被生产构建导入 |
+| tests/window-a-legacy-workflow.mjs:7 | errors | 仅隔离测试进程的夹具/会话/模拟记录，不被生产构建导入 |
+| tests/window-a-legacy-workflow.mjs:10 | request | 函数定义，Map/Set/Promise在每次调用内创建；没有共享结果缓存 |
 | deploy/migrate-linux-tenancy.mjs:7 | flags | 构建/检查/离线工具的进程内常量或运行状态，不承载生产租户请求 |
 | deploy/rehearse-full-activation.mjs:5 | db | 构建/检查/离线工具的进程内常量或运行状态，不承载生产租户请求 |
 | deploy/rehearse-tenancy.mjs:26 | running | 构建/检查/离线工具的进程内常量或运行状态，不承载生产租户请求 |
