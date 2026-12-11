@@ -18,7 +18,7 @@ export function unscopedPrivateAliases(sql){
 // Product backup repositories operate only after the platform boundary. Their
 // unscoped scans are confined to a private archive/staging DB; the final running
 // DB transaction only inserts a new UUID tenant. No business service gets SQL.
-const sqlModules=new Set(['backup-schema.mjs','backup-hash.mjs','backup-policy.mjs','backup-validation.mjs','backup-store.mjs','backup-http.mjs','context.mjs','store.mjs','platform-store.mjs','migration.mjs','database.mjs','precheck.mjs','table-hash.mjs','accounts.mjs','http-access.mjs','readiness.mjs','tick-coordinator.mjs','platform-maintenance.mjs']);
+const sqlModules=new Set(['restore-manifest.mjs','offline-admin.mjs','offline-activation.mjs','backup-schema.mjs','backup-hash.mjs','backup-policy.mjs','backup-validation.mjs','backup-store.mjs','backup-http.mjs','context.mjs','store.mjs','platform-store.mjs','migration.mjs','database.mjs','precheck.mjs','table-hash.mjs','accounts.mjs','http-access.mjs','readiness.mjs','tick-coordinator.mjs','platform-maintenance.mjs']);
 export function checkTenantSources(sources){
   const errors=[];
   for(const [name,text] of Object.entries(sources)){
@@ -34,6 +34,7 @@ export function checkTenantSources(sources){
           if(!schema&&!platformOnly&&(!tenantScoped||unscopedPrivateAliases(sql).length))errors.push(`${name}:私有表或JOIN/子查询别名缺少tenant_id绑定`);
         }
       }
+      if(ts.isImportDeclaration(node)&&!/^(offline-|restore-manifest)/.test(name)&&/offline-(admin|activation)/.test(node.moduleSpecifier.getText(file)))errors.push(`${name}:运行时禁止导入离线写权限模块`);
       if(ts.isImportDeclaration(node)&&/node:sqlite/.test(node.moduleSpecifier.getText(file))&&name!=='database.mjs')errors.push(`${name}:禁止绕过统一数据库入口`);
       ts.forEachChild(node,visit);
     };visit(file);

@@ -22,10 +22,10 @@ try {
   const input=createInterface({input:process.stdin,output:hidden,terminal:true});
   let passphrase;
   try{
-    process.stdout.write('输入加密备份口令（至少12字符，不显示）：');passphrase=await input.question('');
-    process.stdout.write('\n再次输入：');const repeated=await input.question('');
+    process.stderr.write('输入加密备份口令（至少12字符，不显示）：');passphrase=await input.question('');
+    process.stderr.write('\n再次输入：');const repeated=await input.question('');
     if(repeated!==passphrase)throw Error('两次口令不一致');
-  }finally{input.close();process.stdout.write('\n');}
+  }finally{input.close();process.stderr.write('\n');}
   console.log(JSON.stringify(await migrateLinuxTenancy({databasePath:options['--database'],backupDirectory:options['--backup-directory'],promoteUser:options['--promote-user'],backupPassphrase:passphrase,dryRun:!!options['--dry-run']}),null,2));
   }
 } catch(error) { console.error(error.message); process.exitCode=1; }
