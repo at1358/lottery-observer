@@ -22,6 +22,7 @@
 | a7dfa08 | 三处CSV公式注入补正 |
 | 46b9c25 | 阶段5：加密备份与隔离导入 |
 | b58d434 | 阶段6：离线启用、私有清单和实际副本演练 |
+| b8b9f9b | IP HTTPS校验、短期证书监控、Android 1.2.0及上线检查 |
 
 b58d434之后的本轮提交仅包含IP HTTPS校验/证书监控、Android 1.2.0、相应测试与上线文档。远端全部阶段分支、CSV和调度分支已核对，没有未纳入发布分支的开发提交。最后以标签提交和以下检查为准：
 
@@ -46,3 +47,14 @@ git log --all --oneline --not tenancy-v1.0.0
 Android versionCode=3/versionName=1.2.0只走HTTPS，保持原签名；先交真机测试，不上传APK、不改latest.json。本次新建证书到期监控仅写本机日志和本机告警，运维需接收failed单元；不发送真实企业微信测试消息。
 
 可选jobs复合索引和日志保留策略仅在7天观察期结束后作为独立迁移审阅，本次不含、不自动执行。生产维护时间尚未确定，不运行部署脚本。
+
+## 本轮验证与测试包
+
+- 服务端402/402单元、149/149 HTTP/调度集成测试通过；包含新增4项IP/证书测试和1项真实HTTP伪造Host测试。原三种角色、跨租户、全库备份、截止/开奖调度用原验收继续回归。
+- Linux构建、`tsc --noEmit`、SQL/网络边界通过；相对阶段2基线134个改动JS/TS文件无新增Lint错误，保留226个存量错误。230个模块状态候选已登记。
+- 部署Python测试13通过、1项Windows跳过，无失败；29段runbook/HTTPS shell仅语法检查，没有执行。runbook中的tick状态查询在隔离库实际验证新/旧时间戳和数据库哈希不变。
+- Android本机Gradle受Java回环连接错误阻碍；使用仓库现有Linux工作流构建未签名包，12项测试与lintRelease通过，再下载到本机使用原密钥签名，密钥没有上传CI。[构建记录48702692642](https://github.com/at1358/lottery-observer/actions/runs/48702692642)，源码b8b9f9b，标签中的android/app须与该提交一致。
+- `outputs/android-release/PeriodObserver-1.2.0.apk`，code3、包名不变、与1.1.0签名一致；SHA256 `c72f963e85dbaf2d871d477b261dcd8ed8120fe951d0b694736a47c1381b29a8`。APK及原签名均不提交Git，不上传服务器；尚未真机验收。
+- 生产只读实测结果保存在本机`D:/aifx/开发交接文档/tenancy-ip-生产只读检查.json`。80通、443拒绝且无监听；Certbot缺失所以没有执行试申请；云端安全组未核验。不能把这些未通过项描述成“HTTPS已准备好”。
+
+本次只读服务器检查、文档、隔离测试和构建不构成上线；正式维护窗口仍需用户另行确认。原阶段6实际副本演练与回滚实测保留在TENANCY-STAGE6.md，不冒充本轮新IP证书申请结果。

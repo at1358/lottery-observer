@@ -151,9 +151,10 @@ Persistent=true
 WantedBy=timers.target
 ```
 
-每日检查使用本仓库`check-ip-certificate.mjs`和三个`period-observer-cert-*`单元：检查IP SAN、生效时间、剩余天数；少于3天、缺文件、解析失败都退出1，写journal并触发`daemon.alert`和本机`wall`告警，不含Webhook，不向真实企业微信群发测试消息。运维监控应采集该failed单元/日志；本机无人登录时不能把wall当作已通知负责人。
+每日检查使用本仓库`check-ip-certificate.mjs`和三个`period-observer-cert-*`单元：检查IP SAN、生效时间、剩余天数；少于3天、缺文件、解析失败都退出1，写journal并触发`daemon.alert`和本机`wall`告警，不含Webhook，不向真实企业微信群发测试消息。运维监控应采集该failed单元/日志；本机无人登录时不能把wall当作已通知负责人。以下每日监控在current切换至发布目录后启用，避免旧版本缺少脚本；证书签发后应立即配置续期。
 
 ```sh
+TARGET_RELEASE=/opt/period-observer/releases/tenancy-v1.0.0
 sudo install -m 644 "$TARGET_RELEASE/deploy/period-observer-cert-check.service" /etc/systemd/system/
 sudo install -m 644 "$TARGET_RELEASE/deploy/period-observer-cert-check.timer" /etc/systemd/system/
 sudo install -m 644 "$TARGET_RELEASE/deploy/period-observer-cert-alert@.service" /etc/systemd/system/
