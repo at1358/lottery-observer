@@ -1,5 +1,7 @@
 # 期数采集台
 
+**杀肖组合统计**：统计排行子菜单，每期动态合并底部N个自创杀肖栏目，展示历史正确/错误率与逐期记录。[规则与测试](deploy/RANKING-ZODIAC.md)。
+
 Android 客户端源码与构建、安装、签名备份说明见 [android/README.md](android/README.md)。APP 直接连接现有服务器，继续使用网站账号和手机页面，网页功能更新通常无需重新安装 APP。
 
 **Ubuntu 24.04 / Rocky Linux 9 部署**：已提供 `deploy/ubuntu-24.04.sh` 和 `deploy/rocky-9.sh`，支持当前 9.x 稳定维护版本、源码或运行包安装、更新备份与定时服务。[查看部署步骤](deploy/INSTALL-UBUNTU-ROCKY.md)。
