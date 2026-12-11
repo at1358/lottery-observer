@@ -3,6 +3,7 @@ import {DatabaseSync} from 'node:sqlite';
 import {writeFileSync,readFileSync} from 'node:fs';
 import path from 'node:path';
 import {baoteUrl} from './fixtures/client-document.mjs';
+import {collectSourceBatch} from '../lib/source-crawl-batch.mjs';
 const base=process.env.QA_BASE_URL;if(!/^http:\/\/127\.0\.0\.1:5\d{3}$/.test(base||'')||!process.env.QA_FETCH_LOG)throw Error('Isolated QA required');
 let cookie='';
 async function api(route,data,status=200){const r=await fetch(base+'/api/'+route,{headers:{cookie,'Content-Type':'application/json'},...(data===undefined?{}:{method:'POST',body:JSON.stringify(data)})}),value=await r.json();assert.equal(r.status,status,route+':'+JSON.stringify(value));if(r.headers.get('set-cookie'))cookie=r.headers.get('set-cookie').split(';')[0];return value;}
@@ -41,6 +42,8 @@ db.prepare('INSERT INTO settings(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDA
 db.prepare('UPDATE sources SET next_run=? WHERE id=?').run('2026-11-06T03:00:00.000Z',stale.id);
 const missing=await api('sources/crawl',{id:stale.id},400);assert.match(missing.error,/第 340 期独立资料/);
 assert.equal(db.prepare('SELECT COUNT(*) AS n FROM predictions WHERE source_id=? AND issue=\'340\'').get(stale.id).n,0);
+const waiting=await collectSourceBatch([{id:stale.id,name:staleName,url:'https://qa-recovery-body.example/'}],async id=>{const response=await fetch(base+'/api/sources/crawl',{method:'POST',headers:{cookie,'Content-Type':'application/json'},body:JSON.stringify({id})}),result=await response.json();if(!response.ok)throw Error(result.error);return result;});
+assert.equal(waiting.waiting,1);assert.equal(waiting.failed,0);assert.equal(waiting.success,0);assert.equal(waiting.finished,1);assert.equal(waiting.inserted,0);assert.equal(waiting.rows[0].status,'waiting');
 const runtime=db.prepare('SELECT next_run,daily_time,enabled FROM sources WHERE id=?').get(stale.id);
 assert.equal(runtime.daily_time,'11:00');assert.equal(runtime.enabled,1);assert.ok(Date.parse(runtime.next_run)<=Date.now()+61*60000);assert.ok(Date.parse(runtime.next_run)>Date.now()+59*60000);
 write('recovery-body.html',body(staleName));assert.equal((await api('sources/crawl',{id:stale.id})).inserted,1);assert.equal(db.prepare('SELECT next_run,error FROM sources WHERE id=?').get(stale.id).next_run,runtime.next_run);assert.equal(db.prepare('SELECT error FROM sources WHERE id=?').get(stale.id).error,null);
