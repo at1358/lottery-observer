@@ -182,7 +182,7 @@ a2_prepare() {
   source /root/private/window-a/env.sh || { printf 'STOP: source失败\n' >&2; return 1; }
   a_ready || return 1
   a_save MOBILE_MODE inline || return 1
-  a_check install -d -m 755 "$WEBROOT/.well-known/acme-challenge" || return 1
+  ( umask 022; a_check install -d -m 755 "$WEBROOT" "$WEBROOT/.well-known" "$WEBROOT/.well-known/acme-challenge" ) || return 1
   a_check render_a "$MONITOR_SOURCE/deploy/tenancy-http-window-a.conf.example" "$A_DIR/nginx.http.conf" || return 1
 }
 a2_prepare
@@ -194,14 +194,14 @@ a2_prepare
 a2_apply() {
   source /root/private/window-a/env.sh || { printf 'STOP: source失败\n' >&2; return 1; }
   a_replace_nginx "$A_DIR/nginx.http.conf" || return 1
-  printf '%s\n' "$PROBE" > "$WEBROOT/.well-known/acme-challenge/$PROBE" || { a_stop '探针写入失败'; return 1; }
+  ( umask 022; printf '%s\n' "$PROBE" > "$WEBROOT/.well-known/acme-challenge/$PROBE" && chmod 644 "$WEBROOT/.well-known/acme-challenge/$PROBE" ) || { a_stop '探针写入/权限设置失败'; return 1; }
   a_check curl --fail -H 'Host: 8.134.37.202' "http://127.0.0.1/.well-known/acme-challenge/$PROBE" || return 1
   printf '外网验证：http://8.134.37.202/.well-known/acme-challenge/%s\n' "$PROBE"
 }
 a2_apply
 ```
 
-检查点：外部设备看到原字符串，HTTP登录、/m和原功能正常。本机curl不能证明安全组开放。失败STOP，需整体恢复原HTTP时source后调用rollback_a（仍先diff确认）。外部检查完成，仅删本次探针：
+检查点：公开webroot的三个目录为755、探针为644，www-data可遍历/读取；022仅在子进程内临时使用，私有会话/备份继续077。外部设备看到原字符串，HTTP登录、/m和原功能正常。本机curl不能证明安全组开放。失败STOP，需整体恢复原HTTP时source后调用rollback_a（仍先diff确认）。外部检查完成，仅删本次探针：
 
 ```bash
 a2_cleanup() {
@@ -217,6 +217,7 @@ a2_cleanup
 a3_dry_run() {
   source /root/private/window-a/env.sh || { printf 'STOP: source失败\n' >&2; return 1; }
   a_ready || return 1
+  a_check runuser -u www-data -- test -x "$WEBROOT/.well-known/acme-challenge" || return 1
   a_check /snap/bin/certbot certonly --dry-run --non-interactive --agree-tos \
     --register-unsafely-without-email --preferred-profile shortlived \
     --webroot --webroot-path "$WEBROOT" --ip-address 8.134.37.202 \
@@ -225,13 +226,14 @@ a3_dry_run() {
 a3_dry_run
 ```
 
-检查点：测试CA验证成功才继续；不安装测试证书，不抢80，不关闭校验。失败STOP，撤回A时rollback_a。
+检查点：测试CA验证成功才继续；不安装测试证书，不抢80，不关闭校验。Certbot5.11.0的webroot插件在写验证文件时内部临时使用022和显式0644，之后还原，不把整个私有环境改为022。服务器已只读核对安装版本的插件源码，后续版本变化应重新核对。不要递归修改/etc/letsencrypt或私钥权限。失败STOP，撤回A时rollback_a。
 
 ```bash
 a3_issue() {
   source /root/private/window-a/env.sh || { printf 'STOP: source失败\n' >&2; return 1; }
   a_ready || return 1
   a_check test ! -e "$BACKUP_DIR/initial-certificate-fingerprint" || return 1
+  a_check runuser -u www-data -- test -x "$WEBROOT/.well-known/acme-challenge" || return 1
   a_check /snap/bin/certbot certonly --non-interactive --agree-tos \
     --register-unsafely-without-email --preferred-profile shortlived \
     --webroot --webroot-path "$WEBROOT" --ip-address 8.134.37.202 --cert-name 8.134.37.202 || return 1

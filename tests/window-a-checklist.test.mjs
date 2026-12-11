@@ -48,3 +48,13 @@ test('checklist guards every later server block, retains snap backup, requires e
  assert.ok(!/systemctl (?:disable|stop)[^\n]*snap\.certbot/.test(document));assert.match(document,/systemctl enable --now snap\.certbot\.renew\.timer/);assert.match(document,/手机关闭Wi-Fi，走移动数据/);assert.match(document,/固定家庭Wi-Fi/);
  const a7=document.split('## A7.')[1].split('## A8.')[0];assert.ok(!/rollback_a\s*(?:\|\||;)/.test(a7));assert.match(a7,/sys\.argv\[2\]/);assert.ok(!a7.includes('tenancy-https-window-a.conf.example'));assert.match(a7,/restore_a4/);
 });
+test('public webroot and probe use only a temporary 022 mask, while later private writes retain 077',()=>{const f=fixture();try{
+ const prepare=blocks.find(block=>block.startsWith('a2_prepare()')),apply=blocks.find(block=>block.startsWith('a2_apply()'));
+ const directories=prepare.split('\n').find(line=>line.includes('( umask 022;')),probe=apply.split('\n').find(line=>line.includes('( umask 022;'));
+ assert.ok(directories&&probe);assert.match(probe,/chmod 644/);
+ const chmod=process.platform==='win32'?'return 0':'command chmod "$@"';
+ const result=run(`source ${f.env}\nWEBROOT="$A_DIR/public"\nPROBE=public-probe\ninstall() { printf 'DIR_MASK=%s\\n' "$(umask)"; command mkdir -p "$WEBROOT/.well-known/acme-challenge"; }\nchmod() { test "$1" = 644 && test "$2" = "$WEBROOT/.well-known/acme-challenge/$PROBE" || return 1; printf 'PROBE_MODE_REQUEST=644\\n'; ${chmod}; }\npublic_operations() {\n${directories}\nprintf 'AFTER_DIR_MASK=%s\\n' "$(umask)"\n${probe}\nprintf 'AFTER_PROBE_MASK=%s\\n' "$(umask)"\nprintf private > "$A_DIR/private-state"\n}\npublic_operations`);
+ assert.match(result.stdout,/DIR_MASK=0022/);assert.match(result.stdout,/AFTER_DIR_MASK=0077/);assert.match(result.stdout,/AFTER_PROBE_MASK=0077/);assert.match(result.stdout,/PROBE_MODE_REQUEST=644/);assert.equal(f.read('public/.well-known/acme-challenge/public-probe'),'public-probe\n');
+ if(process.platform!=='win32'){assert.equal(spawnSync('stat',['-c','%a',path.join(f.directory,'private-state')],{encoding:'utf8'}).stdout.trim(),'600');assert.equal(spawnSync('stat',['-c','%a',path.join(f.directory,'public/.well-known/acme-challenge/public-probe')],{encoding:'utf8'}).stdout.trim(),'644');}
+ for(const name of ['a3_dry_run()','a3_issue()'])assert.match(blocks.find(block=>block.startsWith(name)),/runuser -u www-data -- test -x/);
+ }finally{f.close();}});
