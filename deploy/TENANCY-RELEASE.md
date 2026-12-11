@@ -1,5 +1,7 @@
 # tenancy-v1.0.0 发布基线（未部署）
 
+**新版准备：原标签不移动。生产78c1004与f7eadd1已合入release/tenancy-v1.0.0，将使用tenancy-v1.0.1新标签。12月17日窗口B以[TENANCY-WINDOW-B.md](TENANCY-WINDOW-B.md)及[V1.0.1变更说明](TENANCY-V1.0.1.md)为准。下方旧测试与未安装HTTPS的描述保留为历史，不代替本次验收。**
+
 六阶段代码及三项补正已获审阅。发布分支`release/tenancy-v1.0.0`，固定annotated tag `tenancy-v1.0.0`；运行包只从标签构建。生产仍为旧单租户，没有迁移、部署或就绪写入。IP证书/Android补正随本标签交付；真机未通过不发布APK。
 
 ## 完整提交摘要

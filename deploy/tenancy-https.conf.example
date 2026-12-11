@@ -28,7 +28,6 @@ server {
     listen 443 ssl;
     server_name 8.134.37.202;
     if ($host != 8.134.37.202) { return 444; }
-    if (-f /run/period-observer-maintenance) { return 503; }
     ssl_certificate /etc/letsencrypt/live/8.134.37.202/fullchain.pem;
     ssl_certificate_key /etc/letsencrypt/live/8.134.37.202/privkey.pem;
     ssl_protocols TLSv1.2 TLSv1.3;
@@ -50,6 +49,7 @@ server {
         limit_except GET HEAD { deny all; }
     }
     location ^~ /api/platform/backups/ {
+        if (-f /run/period-observer-maintenance) { return 503; }
         client_max_body_size 8g;
         proxy_request_buffering off;
         proxy_buffering off;
@@ -64,6 +64,7 @@ server {
         proxy_read_timeout 3600s;
     }
     location / {
+        if (-f /run/period-observer-maintenance) { return 503; }
         proxy_pass http://127.0.0.1:3000;
         proxy_http_version 1.1;
         proxy_set_header Host 8.134.37.202;

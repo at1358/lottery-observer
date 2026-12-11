@@ -23,3 +23,11 @@ test('daily certificate health checks SAN, activation and the 3-day boundary, fa
  assert.equal(certificateHealth(pem,{now:end-3*86400000}).healthy,true);assert.equal(certificateHealth(pem,{now:end-3*86400000+1000}).healthy,false);assert.equal(certificateHealth(pem,{now:end+1000}).healthy,false);assert.equal(certificateHealth(pem,{now:start-1000}).healthy,false);assert.equal(certificateHealth(pem,{now:end-4*86400000,ip:'8.8.8.8'}).healthy,false);assert.throws(()=>certificateHealth('invalid'));
  const child=spawnSync(process.execPath,['deploy/check-ip-certificate.mjs','/never/existing/ip-cert.pem'],{encoding:'utf8'});assert.equal(child.status,1);assert.match(child.stderr,/ALERT/);const unit=readFileSync('deploy/period-observer-cert-check.service','utf8');assert.match(unit,/OnFailure=period-observer-cert-alert@%n.service/);assert.match(readFileSync('deploy/period-observer-cert-check.timer','utf8'),/OnCalendar=.*09:00:00/);
 });
+
+test('maintenance applies only to HTTPS business locations, preserving ACME and public APK updates',()=>{
+ const text=readFileSync('deploy/tenancy-https.conf.example','utf8'),https=text.split('server {')[2],beforeLocations=https.slice(0,https.indexOf('    location '));
+ assert.ok(!beforeLocations.includes('/run/period-observer-maintenance'));
+ const locations=[...https.matchAll(/    location ([^\n]+)\{([\s\S]*?)(?=\n    location |\n}\s*$)/g)];
+ for(const [,_route,body] of locations){const business=body.includes('proxy_pass');assert.equal(body.includes('/run/period-observer-maintenance'),business);}
+ assert.equal(locations.filter(([,route])=>/app-downloads|acme-challenge/.test(route)).length,2);
+});

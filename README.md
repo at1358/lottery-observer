@@ -1,5 +1,7 @@
 # 期数采集台
 
+**2026-12-12上线准备：新固定标签tenancy-v1.0.1，发布分支保留release/tenancy-v1.0.0，已合入生产78c1004和f7eadd1。窗口B计划2026-12-17（周四）14:00，须真实自动续期一次、APK真机通过及负责人确认逐条清单；准备工作不部署或迁移生产。详见[窗口B清单](deploy/TENANCY-WINDOW-B.md)。下方旧状态为历史。**
+
 **六阶段代码已审阅，生产未上线。** 固定发布分支`release/tenancy-v1.0.0`、标签`tenancy-v1.0.0`；[完整提交清单与发布门禁](deploy/TENANCY-RELEASE.md)。入口确定为`https://8.134.37.202`，使用IP短期证书；Android新版先交真机测试，未通过不发布。仍不迁移生产、不写就绪标记；下方旧状态为历史。
 
 **阶段6待审，生产未上线。** 阶段5与CSV补正已审阅。已完成实际生产副本迁移/TLS/默认租户tick/加密快照回滚演练，以及全库原启用状态的完整私有清单和本机离线命令。详见[阶段6文件、实测和限制](deploy/TENANCY-STAGE6.md)、[上线回滚手册](deploy/TENANCY-RUNBOOK.md)、[HTTPS与Android](deploy/TENANCY-HTTPS.md)。生产就绪标记没有写入。下文较早进度是历史。
