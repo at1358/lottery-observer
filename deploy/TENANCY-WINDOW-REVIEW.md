@@ -1,5 +1,7 @@
 # 两窗口与独立证书通知：交付检查
 
+**7e34dc8之后的窗口A执行前补正见[TENANCY-WINDOW-A-REVIEW.md](TENANCY-WINDOW-A-REVIEW.md)：持久会话、逐次diff确认、A7恢复A4、移动数据验收、确认式测试通知、家庭Wi-Fi和snap备用。以下为上一轮历史测试记录，不替代新版清单。**
+
 2026-12-11。开发分支`fix/window-a-certificate-alerts`。仅本机修改、隔离测试及Git提交推送；本轮没有登录生产，没有安装生产Certbot、改Nginx、迁移数据库、写就绪标记、公开发布APK或发送真实企业微信消息。原发布标签`tenancy-v1.0.0`不移动。
 
 ## 改动范围与影响

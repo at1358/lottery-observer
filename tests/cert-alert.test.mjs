@@ -1,6 +1,6 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {mkdtempSync,readFileSync,writeFileSync,rmSync} from 'node:fs';import {tmpdir} from 'node:os';import path from 'node:path';import {X509Certificate} from 'node:crypto';import {spawnSync} from 'node:child_process';import {EventEmitter} from 'node:events';import {Readable} from 'node:stream';
-import {validAlertWebhook,certificateProblem,notifyCertificateProblem} from '../deploy/cert-alert.mjs';
+import {validAlertWebhook,certificateProblem,notifyCertificateProblem,testCertificateAlert,TEST_CONFIRMATION} from '../deploy/cert-alert.mjs';
 import {safeFetcher} from '../lib/tenancy/ssrf.mjs';
 import {recordCertificateReload} from '../deploy/record-ip-certificate-reload.mjs';
 import {saveCertAlertEnvironment} from '../deploy/configure-cert-alert.mjs';
@@ -31,3 +31,18 @@ test('standalone units isolate environment and metadata, serialize processes, co
  const source=readFileSync('deploy/cert-alert.mjs','utf8');assert.ok(!/from .*\/(?:accounts|database|audit|store)\b/.test(source));assert.ok(!source.includes('fetch('));
 });
 test('successful reload receipt contains only public certificate metadata, and the hook reloads only after nginx validation',()=>{const f=fixture();try{const result=recordCertificateReload({certificate:'tests/fixtures/ip-test-certificate.pem',directory:f.directory,now});assert.equal(result.at,new Date(now).toISOString());assert.match(result.fingerprint,/^[A-F0-9:]+$/);assert.deepEqual(JSON.parse(readFileSync(path.join(f.directory,'reload-receipt.json'))),result);const hook=readFileSync('deploy/reload-nginx-after-cert-renew.sh','utf8');assert.ok(hook.indexOf('/usr/sbin/nginx -t')<hook.indexOf('/usr/bin/systemctl reload nginx'));assert.match(hook,/nginx -t \|\| failed/);assert.match(hook,/reload nginx \|\| failed/);assert.ok(!hook.includes('CERT_ALERT_WEBHOOK'));}finally{f.close();}});
+test('manual certificate test requires an explicit confirmation and non-interactive CLI never sends',async()=>{
+ let sends=0;const fetchPublic=async()=>{sends++;return Response.json({errcode:0});};
+ for(const confirm of [undefined,true,async()=>'',async()=>'yes',async()=>' '+TEST_CONFIRMATION])assert.equal((await testCertificateAlert({confirm,webhook,fetchPublic})).status,'cancelled');
+ assert.equal(sends,0);const child=spawnSync(process.execPath,['deploy/cert-alert.mjs','test'],{env:{...process.env,CERT_ALERT_WEBHOOK:webhook},encoding:'utf8',input:TEST_CONFIRMATION+'\n'});assert.equal(child.status,1);assert.ok(!child.stdout.includes('sent'));assert.ok(!child.stderr.includes(webhook));
+});
+test('one confirmed manual test sends fixed content once without changing or consulting the exhausted daily quota',async()=>{const f=fixture();try{
+ const options={problem,webhook,now,stateDirectory:f.directory,fetchPublic:async()=>Response.json({errcode:0})};await notifyCertificateProblem(options);await notifyCertificateProblem(options);const file=path.join(f.directory,'alerts.json'),before=readFileSync(file,'utf8');let confirmations=0,sends=0;
+ const result=await testCertificateAlert({confirm:async()=>{confirmations++;return TEST_CONFIRMATION;},webhook,fetchPublic:safeFetcher({lookup:async()=>[{address:'93.184.216.34',family:4}],connect:(url,options,callback)=>{sends++;assert.equal(url.hostname,'qyapi.weixin.qq.com');assert.equal(options.method,'POST');assert.equal(options.rejectUnauthorized,true);const request=new EventEmitter();request.destroy=()=>{};request.end=body=>{const message=JSON.parse(body);assert.equal(message.msgtype,'text');assert.match(message.text.content,/固定测试消息/);assert.ok(!body.includes('synthetic'));queueMicrotask(()=>{const incoming=Readable.from([Buffer.from('{"errcode":0}')]);incoming.statusCode=200;incoming.headers={};callback(incoming);});};return request;}})});
+ assert.deepEqual(result,{status:'sent',kind:'test'});assert.equal(confirmations,1);assert.equal(sends,1);assert.equal(readFileSync(file,'utf8'),before);
+ writeFileSync(file,'corrupt');assert.equal((await testCertificateAlert({confirm:async()=>TEST_CONFIRMATION,webhook,fetchPublic:async()=>Response.json({errcode:0})})).status,'sent');assert.equal(readFileSync(file,'utf8'),'corrupt');
+ }finally{f.close();}});
+test('manual test uses the same SSRF and redirect restrictions and sanitizes transport/provider failures',async()=>{
+ for(const redirect of [false,true]){let sends=0;const fetchPublic=safeFetcher({lookup:async()=>redirect?[{address:'93.184.216.34',family:4}]:[{address:'127.0.0.1',family:4}],connect:(_url,_options,callback)=>{sends++;const request=new EventEmitter();request.destroy=()=>{};request.end=()=>queueMicrotask(()=>{const incoming=Readable.from([Buffer.alloc(0)]);incoming.statusCode=302;incoming.headers={location:'https://other.example/'};callback(incoming);});return request;}});assert.equal((await testCertificateAlert({confirm:async()=>TEST_CONFIRMATION,webhook,fetchPublic})).status,'failed');assert.equal(sends,redirect?1:0);}
+ for(const fetchPublic of [async()=>{throw Error(webhook);},async()=>Response.json({errcode:1,errmsg:webhook})]){const result=await testCertificateAlert({confirm:async()=>TEST_CONFIRMATION,webhook,fetchPublic});assert.equal(result.reason,'delivery');assert.ok(!JSON.stringify(result).includes(webhook));}
+});

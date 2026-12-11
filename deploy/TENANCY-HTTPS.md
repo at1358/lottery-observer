@@ -16,7 +16,7 @@ snap Certbot使用稳定版≥5.4：5.3有IP参数，但webroot支持IP从5.4开
 
 本机实际旧版4a16642加真实Nginx隔离TLS验证已通过登录、12小时网页Cookie、90天App Cookie、/m页面、认证下载、退出和HTTP保留；没有数据库迁移、原文变化或外部请求。测试使用单独CA信任文件，不绕过证书验证。生产及Android真机结果仍需窗口A逐项确认。
 
-窗口A回滚只恢复Nginx配置并reload，不切应用或恢复数据库。只走HTTPS的新APK在撤回443后不可用；需要旧客户端/浏览器及必要的客户端Cookie清理，不能因此清库或改密码。
+窗口A的跨段变量和恢复函数保存在私有env.sh；断线后source恢复，失败只STOP/return，不退出交互终端。每次替换站点先diff，由负责人确认后install、nginx -t、reload。A7结束/失败用restore_a4回到正常HTTPS；只有整体撤掉HTTPS才用rollback_a恢复最初Nginx，不切应用或恢复数据库。只走HTTPS的新APK在撤回443后不可用；必要时改用旧客户端/浏览器并清理客户端Cookie，不能清库或改密码。443必须用手机关闭Wi-Fi后的移动数据验证无证书警告、/m正常，本机curl不作为外网验收。
 
 ## 3. 独立证书告警，严格隔离业务Webhook
 
@@ -25,10 +25,13 @@ snap Certbot使用稳定版≥5.4：5.3有IP参数，但webroot支持IP从5.4开
 - 不足3天、文件缺失/无效、续期失败以及Nginx验证/重载失败，均由独立通知服务处理。Webhook只允许官方`https://qyapi.weixin.qq.com/cgi-bin/webhook/send?key=...`，DNS公网校验、地址绑定和禁止跳转沿用统一SSRF请求器。失败只输出固定状态，不记录提供商响应或URL。
 - 北京时间每种问题每天最多2次发送尝试；网络/平台失败也计数。先持久化预留，再发请求；跨进程flock串行、原子写文件。配额只在0700监控目录的0600 alerts.json，只有日期/问题/次数，不含Webhook。损坏或无法保存时不外发、保留本机失败告警，不重置限额。
 - wall和journal继续保留；独立环境文件只供通知单元加载，不供旧/新业务应用、数据库、API、审计或产品备份使用。自动测试全部用模拟DNS/传输，不向真实企业微信群发测试消息。
+- 新增cert-alert.mjs test，只能由Linux本机root交互终端确认SEND-CERT-TEST后发送一条固定测试内容，不读写自动告警配额。A5经负责人批准，通过加载独立环境文件的systemd交互PTY执行一次，确认群实际收到；取消/非交互/失败即停止，不自动重发。本轮开发未实际发送。
 
 ## 4. 续期、加载回执与B门禁
 
 新单元`period-observer-cert-renew.timer`每6小时执行正常renew，不强制续期；每日检查由`period-observer-cert-check.timer`运行。独立脚本位于`/opt/period-observer-cert-monitor`，不指向应用current，窗口A不需要部署多租户代码。
+
+保留snap.certbot.renew.timer作为备用，不关闭它。两个正式续期入口使用相同config/work/log目录，Certbot目录锁阻止同时写同一证书；重叠时某次可能因锁忙失败，等待后续重试，不删锁、不用另一组目录绕过。两个timer之一实际完成正式续期均可作为B门禁证据。[Certbot锁文件说明](https://eff-certbot.readthedocs.io/en/stable/using.html#lock-files)。
 
 deploy hook先nginx -t，通过后才reload；失败启动独立告警单元。成功加载IP证书后记录`reload-receipt.json`，只含公开证书指纹、到期时间及加载时间。Certbot任务本身失败由OnFailure告警。[Certbot续期和hook](https://eff-certbot.readthedocs.io/en/stable/using.html#renewing-certificates)。
 
@@ -36,7 +39,7 @@ deploy hook先nginx -t，通过后才reload；失败启动独立告警单元。�
 
 ## 5. Android真机与定向更新
 
-仍使用既有1.2.0/code3同签名测试包，不修改APK。测试手机覆盖安装、HTTPS登录/持久会话/指纹、CSV导出及在线更新均需人工验收。在线更新用`window-a-apk-test-locations.conf.example`，只向指定公网测试出口定向提供测试清单和APK；公共latest.json不变，其他出口不可下载测试包。没有可控测试出口就暂停在线验收，不对所有用户发布。
+仍使用既有1.2.0/code3同签名测试包，不修改APK。测试手机覆盖安装、HTTPS登录/持久会话/指纹、CSV导出及在线更新均需人工验收。A7手机连接固定家庭Wi-Fi，查询该网络公网IPv4作为白名单；另一用户测试期间不在该网络，用移动数据/另一网络检查原清单。在线更新用`window-a-apk-test-locations.conf.example`，公共latest.json不变；测试后或失败均恢复A4，移除定向规则并保留HTTPS。没有可控测试出口就暂停，不对所有用户发布。
 
 从旧1.1.0在线升级1.2.0验证HTTPS包下载/签名/覆盖安装；1.2.0再检查更新应显示已是最新版。不存在更高版本时不伪造版本号来声称升级成功。详细命令、摘要及检查点见窗口A清单。
 

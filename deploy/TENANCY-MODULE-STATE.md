@@ -4,11 +4,6 @@
 
 | 文件:行 | 名称 | 隔离/安全依据 |
 | --- | --- | --- |
-| tests/fixtures/window-a-local-network.mjs:4 | denied | 仅隔离测试进程的夹具/会话/模拟记录，不被生产构建导入 |
-| tests/window-a-legacy-workflow.mjs:7 | app | 仅隔离测试进程的夹具/会话/模拟记录，不被生产构建导入 |
-| tests/window-a-legacy-workflow.mjs:7 | proxy | 仅隔离测试进程的夹具/会话/模拟记录，不被生产构建导入 |
-| tests/window-a-legacy-workflow.mjs:7 | errors | 仅隔离测试进程的夹具/会话/模拟记录，不被生产构建导入 |
-| tests/window-a-legacy-workflow.mjs:10 | request | 函数定义，Map/Set/Promise在每次调用内创建；没有共享结果缓存 |
 | deploy/migrate-linux-tenancy.mjs:7 | flags | 构建/检查/离线工具的进程内常量或运行状态，不承载生产租户请求 |
 | deploy/rehearse-full-activation.mjs:5 | db | 构建/检查/离线工具的进程内常量或运行状态，不承载生产租户请求 |
 | deploy/rehearse-tenancy.mjs:26 | running | 构建/检查/离线工具的进程内常量或运行状态，不承载生产租户请求 |
@@ -125,6 +120,7 @@
 | tests/first-complete-workflow.mjs:10 | stored | 仅隔离测试进程的夹具/会话/模拟记录，不被生产构建导入 |
 | tests/first-complete-workflow.mjs:11 | state | 仅隔离测试进程的夹具/会话/模拟记录，不被生产构建导入 |
 | tests/fixtures/stage6-closed-network.mjs:6 | ports | 仅隔离测试进程的夹具/会话/模拟记录，不被生产构建导入 |
+| tests/fixtures/window-a-local-network.mjs:4 | denied | 仅隔离测试进程的夹具/会话/模拟记录，不被生产构建导入 |
 | tests/history-scope-display-workflow.mjs:2 | cookie | 仅隔离测试进程的夹具/会话/模拟记录，不被生产构建导入 |
 | tests/history-scope-display-workflow.mjs:10 | expected | 仅隔离测试进程的夹具/会话/模拟记录，不被生产构建导入 |
 | tests/history-scope-display-workflow.mjs:11 | combo | 仅隔离测试进程的夹具/会话/模拟记录，不被生产构建导入 |
@@ -239,6 +235,10 @@
 | tests/tenant-http.integration.mjs:14 | serverError | 仅隔离测试进程的夹具/会话/模拟记录，不被生产构建导入 |
 | tests/trash-purge-workflow.mjs:2 | cookie | 仅隔离测试进程的夹具/会话/模拟记录，不被生产构建导入 |
 | tests/trash-purge-workflow.mjs:27 | responses | 仅隔离测试进程的夹具/会话/模拟记录，不被生产构建导入 |
+| tests/window-a-legacy-workflow.mjs:7 | app | 仅隔离测试进程的夹具/会话/模拟记录，不被生产构建导入 |
+| tests/window-a-legacy-workflow.mjs:7 | proxy | 仅隔离测试进程的夹具/会话/模拟记录，不被生产构建导入 |
+| tests/window-a-legacy-workflow.mjs:7 | errors | 仅隔离测试进程的夹具/会话/模拟记录，不被生产构建导入 |
+| tests/window-a-legacy-workflow.mjs:10 | request | 函数定义，Map/Set/Promise在每次调用内创建；没有共享结果缓存 |
 
 补充闭包审计：readiness.createReadinessGuard持有只读SQLite连接，只查询全局schema及阶段验收标记，不读取租户业务记录；连接候选始终逐请求校验和绑定。publicResponseCache闭包仅保留有界匿名GET字节，键为SHA256，15秒/64项/8MB，不保留租户、Cookie、Webhook或解析结果，命中仍重验DNS；publicConnectionGate只持有URL摘要和限频时间，最多128个活动项且不接收Webhook。tick-coordinator的计时器逐任务finally释放，租约/重试写入该租户settings。租户修复Map不保存结果或账号信息。React权限Context的模块默认值为null，用户值仅在每个Provider树内传入，不缓存账号或权限；tick驱动的active/started/nextAt仅属于单次runTickRound调用，finally停止计时器并释放等待，不跨轮保存租户业务值。静态策略Set仅内部使用，未提供修改接口。backup-http的jobs/uploads Map属于单个控制器，最多32项、2个处理作业，仅存操作者ID、随机任务ID、私有文件路径及有界结果，不保存口令或会话；每次请求重验HTTPS、平台身份与任务所有者，过期清理。worker的口令仅在当前操作内存，退出时清除引用，派生密钥Buffer清零；校验过程的引用/URL Map逐作业创建且分别限4096/1024项。
 
