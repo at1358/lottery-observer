@@ -67,3 +67,22 @@ test('retained public documents tolerate a changed printed domain only with the 
  const numeric={...source,entry_mode:'redirect',content_url:clientUrl};
  await assert.rejects(resolveNavigationSource(numeric,options,blocked,async url=>({url,text:clientScript(body('009999.com【绝杀一尾】'))})),/未通过核验/);
 });
+
+test('an unsupported published redirect can use the retained verified public document without fetching its target',async()=>{
+ const s={url:'http://901.com/',name:clientName,entry_mode:'redirect',content_url:clientUrl},o={kind:'24码',name:clientName,sample:clientRaw,identity:clientName};
+ const entryCalls=[],documentCalls=[];
+ const result=await resolveNavigationSource(s,o,async url=>{entryCalls.push(url);throw Object.assign(Error('入口跳转地址不受支持，已阻止访问'),{code:'ENTRY_REDIRECT_UNSUPPORTED'});},async url=>{documentCalls.push(url);return {url,text:clientScript()};});
+ assert.deepEqual(entryCalls,[s.url]);assert.deepEqual(documentCalls,[clientUrl]);
+ assert.equal(result.entryFallback,true);assert.equal(result.identity,clientName);assert.match(result.text,/313期/);assert.match(result.navigation[0].label,/已阻止/);
+});
+
+test('unsupported redirects still reject unverified, mismatched or incomplete retained documents and unsafe source inputs',async()=>{
+ const s={url:'http://901.com/',name:clientName,entry_mode:'redirect',content_url:clientUrl},o={kind:'24码',name:clientName,sample:clientRaw,identity:clientName},blocked=async()=>{throw Object.assign(Error('入口跳转地址不受支持'),{code:'ENTRY_REDIRECT_UNSUPPORTED'});};
+ let calls=0;
+ for(const [source,options] of [[{...s,content_url:'https://other.example/unknown.js'},o],[{...s,content_url:''},o],[s,{...o,identity:''}]])await assert.rejects(resolveNavigationSource(source,options,blocked,async()=>{calls++;throw Error('must not access');}),/不受支持/);
+ assert.equal(calls,0);
+ await assert.rejects(resolveNavigationSource(s,{...o,identity:'其他作者【经典24码】'},blocked,async url=>({url,text:clientScript()})),/未通过核验/);
+ await assert.rejects(resolveNavigationSource(s,o,blocked,async url=>({url,text:clientScript('<section><h2>'+clientName+'</h2><p>346期:【经典24码】开:？00准【待公布】</p></section>')})),/未通过核验/);
+ await assert.rejects(resolveNavigationSource(s,o,async()=>{throw Object.assign(Error('禁止内部地址'),{code:'UNSAFE_SOURCE_URL'});},async()=>{calls++;throw Error('must not access');}),/禁止内部地址/);
+ assert.equal(calls,0);
+});
