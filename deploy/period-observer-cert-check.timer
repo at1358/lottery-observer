@@ -1,0 +1,8 @@
+[Unit]
+Description=Daily IP TLS certificate expiry check
+[Timer]
+OnCalendar=*-*-* 09:00:00
+Persistent=true
+RandomizedDelaySec=5min
+[Install]
+WantedBy=timers.target

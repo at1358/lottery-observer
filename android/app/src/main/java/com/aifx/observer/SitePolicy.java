@@ -12,8 +12,7 @@ public final class SitePolicy {
             String scheme = uri.getScheme();
             if (scheme == null || uri.getRawUserInfo() != null || !"8.134.37.202".equals(uri.getHost())) return false;
             scheme = scheme.toLowerCase(Locale.ROOT);
-            return ("http".equals(scheme) && (uri.getPort() == -1 || uri.getPort() == 80))
-                || ("https".equals(scheme) && (uri.getPort() == -1 || uri.getPort() == 443));
+            return "https".equals(scheme) && (uri.getPort() == -1 || uri.getPort() == 443);
         } catch (Exception ignored) { return false; }
     }
     public static boolean isWebLink(String value) {

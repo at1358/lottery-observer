@@ -5,7 +5,7 @@ import org.json.JSONObject;
 
 /** The server can advertise releases only from its dedicated download directory. */
 final class UpdateManifest {
-    static final String URL = "http://8.134.37.202/app-downloads/latest.json";
+    static final String URL = "https://8.134.37.202/app-downloads/latest.json";
     final int code;
     final String version, url, sha256, notes;
     final long size;

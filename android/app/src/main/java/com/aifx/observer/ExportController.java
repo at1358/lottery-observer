@@ -40,7 +40,7 @@ final class ExportController {
         boolean messageSupport = WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER);
         if (messageSupport) {
             WebViewCompat.addWebMessageListener(web, "ObserverExport",
-                new HashSet<>(Arrays.asList("http://8.134.37.202", "https://8.134.37.202")),
+                new HashSet<>(Arrays.asList("https://8.134.37.202")),
                 (view, message, origin, mainFrame, reply) -> {
                     if (closed || !mainFrame || !SitePolicy.isInternal(origin.toString()) || !SitePolicy.isInternal(view.getUrl())) return;
                     String value = message.getData();

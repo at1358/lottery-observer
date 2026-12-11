@@ -1,3 +1,4 @@
+import {hostFetch as fetch} from './fixtures/host-fetch.mjs';
 import test,{before,after} from 'node:test';
 import assert from 'node:assert/strict';
 import {spawn} from 'node:child_process';
@@ -8,8 +9,8 @@ import {tenantFixture,acceptAllStagesForIsolatedTest} from './fixtures/tenant-da
 import {PRIVATE_TABLES} from '../lib/tenancy/tables.mjs';
 import {BACKUP_ROUTES} from '../lib/tenancy/backup-routes.mjs';
 let f,server,cookies={},stderr='',encrypted;
-const base='http://127.0.0.1:5301',host='backup-test.example',origin='https://'+host;
-const headers=()=>({'x-forwarded-proto':'https','x-forwarded-host':host});
+const base='http://127.0.0.1:5301',host='8.134.37.202',origin='https://'+host;
+const headers=()=>({'x-forwarded-proto':'https','x-forwarded-host':host,host});
 async function request(method,route,body,user='platform',extra={}){const r=await fetch(base+'/api/'+route,{method,headers:{...headers(),...(cookies[user]?{cookie:cookies[user]}:{}),...(body!==undefined?{'Content-Type':Buffer.isBuffer(body)?'application/octet-stream':'application/json'}:{}),...extra},...(body!==undefined?{body:Buffer.isBuffer(body)?body:JSON.stringify(body)}:{})});const data=Buffer.from(await r.arrayBuffer());let value;try{value=JSON.parse(data);}catch{value=data;}return {status:r.status,value,data,response:r};}
 function hash(){const h=createHash('sha256');for(const table of [...PRIVATE_TABLES,'app_users','tenants'])h.update(JSON.stringify(f.db.prepare('SELECT * FROM '+table+' ORDER BY rowid').all()));return h.digest('hex');}
 async function done(id,user='platform'){for(let i=0;i<300;i++){const r=await request('GET','platform/backups/status?job='+id,undefined,user);assert.equal(r.status,200);if(r.value.state!=='running')return r.value;await new Promise(resolve=>setTimeout(resolve,100));}throw Error('Backup job timed out');}
@@ -28,3 +29,5 @@ test('HTTP full export/import writes only an isolated new database and never pub
 test('HTTP importing tenants are hidden from every list/switch/update and cannot run background tasks',async()=>{f.db.exec("INSERT INTO tenants(id,name,status,created_at,updated_at) VALUES('partial','Partial','importing','now','now')");try{for(const route of ['platform/tenants','platform/summary','platform/records?kind=statistics']){const r=await request('GET',route);assert.equal(r.status,200);assert.ok(!JSON.stringify(r.value).includes('partial'));}for(const [p,body] of [['platform/switch',{tenantId:'partial'}],['platform/tenants/update',{id:'partial',status:'active'}]])assert.equal((await request('POST',p,body)).status,404);}finally{f.db.exec("DELETE FROM tenants WHERE id='partial'");}});
 test('backup UI routes are server-restricted on desktop and mobile',async()=>{for(const prefix of ['','/m'])for(const [user,status] of [['tenant',404],['platform',200]]){const r=await fetch(base+prefix+'/?view=backups',{headers:{...headers(),cookie:cookies[user]}});assert.equal(r.status,status);const text=await r.text();if(status===200){assert.ok(text.includes('导出加密备份'));assert.ok(text.includes('新租户名称'));}}assert.ok(!stderr.includes(f.password));});
 test('HTTP backup completion audit retries a temporary SQLite write lock without terminating the server or publishing an unaudited download',async()=>{const before=hash(),r=await request('POST','platform/backups/export',{scope:'tenant',tenantId:'default',passphrase:f.password});assert.equal(r.status,202);f.db.exec('BEGIN IMMEDIATE');try{await new Promise(resolve=>setTimeout(resolve,9000));}finally{f.db.exec('ROLLBACK');}const job=await done(r.value.id);assert.equal(job.state,'completed',job.error);assert.equal(hash(),before);assert.equal(server.exitCode,null);assert.ok(f.db.prepare("SELECT 1 FROM platform_audit_logs WHERE action='backup-export-completed' AND resource=?").get(job.id));assert.equal((await request('GET','platform/backups/download?job='+job.id)).status,200);});
+
+test('HTTP IP origin rejects forged Host/X-Forwarded-Host for superadmin and tenant login without changing business data',async()=>{const before=hash();for(const username of ['admin','tenantadmin'])for(const extra of [{host:'attacker.example'},{'x-forwarded-host':'attacker.example'},{host:'8.134.37.202:9443'},{'x-forwarded-proto':'http'}]){const r=await request('POST','auth/login',{username,password:f.password},'none',extra);assert.equal(r.status,403);}assert.equal(hash(),before);});

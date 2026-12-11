@@ -1,26 +1,38 @@
-# Install at nginx http scope; replace observer.example.com before use.
+# Install at nginx http scope; fixed production IP and short-lived certificate.
 # Keep the existing deploy/mobile-routing.conf maps included once at http scope.
 server {
     listen 80;
-    server_name observer.example.com;
-    if ($host != observer.example.com) { return 444; }
+    server_name 8.134.37.202;
+    if ($host != 8.134.37.202) { return 444; }
     location ^~ /.well-known/acme-challenge/ {
         root /var/www/letsencrypt;
         default_type text/plain;
         try_files $uri =404;
     }
-    location / { return 308 https://observer.example.com$request_uri; }
+    # Transitional old-APK downloads only. Never proxy HTTP business/login.
+    location = /app-downloads/latest.json {
+        alias /var/www/period-observer-app/latest.json;
+        default_type application/json;
+        add_header Cache-Control "no-store" always;
+        limit_except GET HEAD { deny all; }
+    }
+    location = /app-downloads/PeriodObserver-1.2.0.apk {
+        alias /var/www/period-observer-app/PeriodObserver-1.2.0.apk;
+        default_type application/vnd.android.package-archive;
+        add_header X-Content-Type-Options nosniff always;
+        limit_except GET HEAD { deny all; }
+    }
+    location / { return 308 https://8.134.37.202$request_uri; }
 }
 server {
     listen 443 ssl;
-    server_name observer.example.com;
-    if ($host != observer.example.com) { return 444; }
+    server_name 8.134.37.202;
+    if ($host != 8.134.37.202) { return 444; }
     if (-f /run/period-observer-maintenance) { return 503; }
-    ssl_certificate /etc/letsencrypt/live/observer.example.com/fullchain.pem;
-    ssl_certificate_key /etc/letsencrypt/live/observer.example.com/privkey.pem;
+    ssl_certificate /etc/letsencrypt/live/8.134.37.202/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/8.134.37.202/privkey.pem;
     ssl_protocols TLSv1.2 TLSv1.3;
     ssl_session_cache shared:OBSERVER_TLS:10m;
-    add_header Strict-Transport-Security "max-age=300" always;
     add_header Vary "User-Agent" always;
     client_max_body_size 2m;
     if ($period_observer_mobile_target) { return 302 $period_observer_mobile_target$is_args$args; }
@@ -44,8 +56,8 @@ server {
         access_log off;
         proxy_pass http://127.0.0.1:3000;
         proxy_http_version 1.1;
-        proxy_set_header Host observer.example.com;
-        proxy_set_header X-Forwarded-Host observer.example.com;
+        proxy_set_header Host 8.134.37.202;
+        proxy_set_header X-Forwarded-Host 8.134.37.202;
         proxy_set_header X-Forwarded-Proto $scheme;
         proxy_set_header X-Forwarded-For $remote_addr;
         proxy_set_header CF-Connecting-IP "";
@@ -54,8 +66,8 @@ server {
     location / {
         proxy_pass http://127.0.0.1:3000;
         proxy_http_version 1.1;
-        proxy_set_header Host observer.example.com;
-        proxy_set_header X-Forwarded-Host observer.example.com;
+        proxy_set_header Host 8.134.37.202;
+        proxy_set_header X-Forwarded-Host 8.134.37.202;
         proxy_set_header X-Forwarded-Proto $scheme;
         proxy_set_header X-Forwarded-For $remote_addr;
         proxy_set_header CF-Connecting-IP "";

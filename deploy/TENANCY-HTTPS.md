@@ -1,43 +1,40 @@
-# 多租户 HTTPS 与 Android 换址
+# IP HTTPS、短期证书与 Android 测试交接
 
-本文件是上线操作说明，不代表已经在生产申请证书、修改Nginx或发布APK。生产当前仍是HTTP单租户；本轮只在服务器私有副本、回环端口和临时证书上验证。
+固定入口为 **https://8.134.37.202**，没有域名。本文是未来获准维护窗口的步骤；本轮不安装服务器工具、不修改生产配置、不申请正式证书、不部署 APK。六阶段代码已审阅，发布基线见[TENANCY-RELEASE.md](TENANCY-RELEASE.md)。
 
-## 1. 域名、证书和端口
+## 1. Certbot snap 与 IP 证书
 
-先确定正式域名，将DNS A指向8.134.37.202；若没有可用IPv6，不要配置指向其他机器的AAAA。下面 `observer.example.com` 和邮箱必须替换为自己的值，不是可使用的站点。安全组开放80/443；应用只监听127.0.0.1:3000，不对公网开放3000或演练端口。
+Certbot 5.3增加`--ip-address`，但**webroot支持IP从5.4开始**，所以本方案要求snap稳定版**至少5.4**（满足“5.3或更高”）。IP必须选择shortlived，有效期约160小时；不是90天证书。[官方IP申请方式](https://letsencrypt.org/2026/03/11/shorter-certs-certbot)、[有效期说明](https://letsencrypt.org/2026/01/15/6day-and-ip-general-availability)。
 
-使用已签发证书时，准备完整证书链和对应私钥，私钥只给root/Nginx主进程读取。也可用Certbot的webroot方式申请，挑战目录保持可被80端口访问。[Nginx官方HTTPS配置](https://nginx.org/en/docs/http/configuring_https_servers.html)、[Let's Encrypt挑战说明](https://letsencrypt.org/docs/challenge-types/)。
-
-Ubuntu24.04：
+在获准的维护窗口执行，服务器已有snap；使用明确的`/snap/bin/certbot`，不混用apt旧版本，不用nginx安装插件或standalone停服务：
 
 ```sh
-sudo apt update
-sudo apt install nginx openssl certbot
+sudo snap install --classic certbot
+/snap/bin/certbot --version
+# 已装snap时用 sudo snap refresh certbot --channel=latest/stable
 ```
 
-Rocky9（Certbot使用EPEL包，不替换系统Python）：
+核对版本至少5.4，否则停止；snap安装方法见[Certbot官方说明](https://certbot.eff.org/instructions?os=snap&ws=other)。Ubuntu/Rocky必须先具备受支持的snapd；本机不是snapd环境时不能改用低版本包凑通过。
+
+安全组和主机防火墙允许公网TCP80/443，应用只监听127.0.0.1:3000。80上的HTTP-01验证需长期保留，不能在旧APK过渡期结束时一起关闭。
+
+## 2. 先准备80验证路径，再试申请
+
+先备份现有Nginx站点，在维护窗口修改；检查实际文件名，不能覆盖其他站点。挑战目录只存临时验证文件：
 
 ```sh
-sudo dnf install epel-release
-sudo dnf install nginx openssl certbot
-```
-
-Rocky安装依据见[Rocky官方证书文档](https://docs.rockylinux.org/latest/guides/security/generating_ssl_keys_lets_encrypt/)。不需要用pip改系统Python，也不需要执行来源不明的安装脚本。
-
-在维护窗口先备份当前站点配置，创建挑战目录：
-
-```sh
+sudo cp -a /etc/nginx/conf.d/period-observer.conf /root/period-observer-before-ip-tls.conf
 sudo install -d -m 755 /var/www/letsencrypt/.well-known/acme-challenge
-sudo cp -a /etc/nginx/conf.d/period-observer.conf /root/period-observer-http-before-tls.conf
 sudoedit /etc/nginx/conf.d/period-observer.conf
 ```
 
-初次申请证书时，先仅配置下列HTTP块，其他业务路径返回维护响应；不要先引用尚未生成的证书文件：
+首次申请前仅使用HTTP块（不能引用尚未签发的证书）。旧APK下载如仍需保留，复制最终模板中的两个精确静态location；不要保留HTTP业务代理：
 
 ```nginx
 server {
     listen 80;
-    server_name observer.example.com;
+    server_name 8.134.37.202;
+    if ($host != 8.134.37.202) { return 444; }
     location ^~ /.well-known/acme-challenge/ {
         root /var/www/letsencrypt;
         default_type text/plain;
@@ -47,139 +44,141 @@ server {
 }
 ```
 
+`nginx -t`成功后才reload。检查外网能读取刚创建的无敏感测试文件，核验后删除该测试文件。IP匹配的server块必须实际处理该请求，不能误用默认站点的webroot。
+
+试申请使用独立配置、工作和日志目录，不覆盖正式证书，也不使用任何deploy hook；它会创建暂存ACME账户和临时验证文件，不是零写入操作：
+
+```sh
+sudo install -d -m 700 /root/private/ip-acme-precheck
+sudo /snap/bin/certbot certonly --dry-run --non-interactive --agree-tos \
+  --register-unsafely-without-email --preferred-profile shortlived \
+  --webroot --webroot-path /var/www/letsencrypt --ip-address 8.134.37.202 \
+  --config-dir /root/private/ip-acme-precheck/config \
+  --work-dir /root/private/ip-acme-precheck/work \
+  --logs-dir /root/private/ip-acme-precheck/logs
+```
+
+只有退出码0、ACME验证成功才继续。失败就保留维护状态，检查入口/防火墙/时钟；不使用`--standalone`、不停止Nginx、不关闭TLS验证。`--dry-run`使用测试CA，不会产生可给用户使用的正式证书。[Certbot webroot与试运行说明](https://eff-certbot.readthedocs.io/en/stable/using.html)。
+
+正式申请（仅获准窗口执行，邮箱替换为负责人地址）：
+
+```sh
+sudo /snap/bin/certbot certonly --non-interactive --agree-tos --email YOUR_EMAIL \
+  --preferred-profile shortlived --webroot --webroot-path /var/www/letsencrypt \
+  --ip-address 8.134.37.202 --cert-name 8.134.37.202
+sudo openssl x509 -in /etc/letsencrypt/live/8.134.37.202/fullchain.pem -noout -dates -ext subjectAltName
+```
+
+核对IP SAN包含8.134.37.202、时间正确、证书非测试CA。私钥只由root/Nginx主进程读取，不上传分享。
+
+## 3. 最终Nginx与应用环境
+
+使用`deploy/tenancy-https.conf.example`，固定`server_name 8.134.37.202`和证书路径`/etc/letsencrypt/live/8.134.37.202/{fullchain,privkey}.pem`。`deploy/mobile-routing.conf`的map在http作用域只包含一次。IP不配置HSTS。
+
+80只保留ACME挑战、精确的`/app-downloads/latest.json`与`/app-downloads/PeriodObserver-1.2.0.apk`只读静态下载；其他路径308到HTTPS，不代理登录或业务。443保留手机版路由、API、备份大文件及静态下载。未知Host拒绝；客户端转发头由Nginx覆盖，应用再核对Host和X-Forwarded-Host，不以客户端伪造头提升信任。
+
 ```sh
 sudo nginx -t
 sudo systemctl reload nginx
-sudo certbot certonly --webroot -w /var/www/letsencrypt -d observer.example.com --email admin@example.com --agree-tos
-sudo test -r /etc/letsencrypt/live/observer.example.com/fullchain.pem
-sudo test -r /etc/letsencrypt/live/observer.example.com/privkey.pem
+openssl s_client -connect 8.134.37.202:443 -verify_ip 8.134.37.202 -verify_return_error </dev/null
+curl -I https://8.134.37.202/
+curl -I http://8.134.37.202/
 ```
 
-失败时恢复备份的站点配置，`nginx -t`成功后再reload；停止升级，不开放多租户登录。证书命令不会停止应用服务。申请方法见[Certbot官方webroot说明](https://eff-certbot.readthedocs.io/en/stable/using.html#webroot)。
-
-## 2. 最终Nginx配置
-
-使用本仓库 `deploy/tenancy-https.conf.example`，把域名与证书路径全部替换为正式值，保存为现有站点配置；`deploy/mobile-routing.conf` 的map在http作用域只引入一次，不能与旧配置重复定义。其他站点配置保留，不添加冲突的default_server。
-
-这个模板包含：80挑战目录与308跳转、443 TLS1.2/1.3、未知Host拒绝、手机路由、APK静态下载、2m普通请求、8g流式备份、可信转发头覆盖、备份关闭请求缓冲与访问日志。`Host`和`X-Forwarded-Host`固定为本站域名，`X-Forwarded-Proto`使用Nginx实际scheme，不透传客户端伪造值。HTTP永不代理业务请求。维护标记 `/run/period-observer-maintenance` 存在时HTTPS返回503。
-
-```sh
-sudo nginx -t
-sudo systemctl reload nginx
-sudo openssl s_client -connect observer.example.com:443 -servername observer.example.com -verify_hostname observer.example.com -verify_return_error </dev/null
-curl -I http://observer.example.com/
-curl -I https://observer.example.com/
-```
-
-预期证书验证成功；HTTP为308；HTTPS在维护中为503、放行后为正常页面。不能使用`curl -k`或关闭证书校验来宣称验证通过。HSTS先保持300秒，7天观察成功后再考虑延长。
-
-Rocky启用SELinux时，保留Enforcing：
-
-```sh
-sudo setsebool -P httpd_can_network_connect 1
-sudo restorecon -Rv /var/www/letsencrypt /var/www/period-observer-app
-```
-
-只允许Nginx访问回环应用端口；若主机防火墙已启用，按其既有策略放行http/https，不要清空整套防火墙规则。
-
-## 3. 应用环境与防伪造检查
-
-通过 `systemctl show period-observer -p EnvironmentFiles` 确认实际环境文件，用sudoedit只改下列非秘密项，保留原服务令牌等内容，不打印整份环境：
+不得用`-k`。HTTP应308；维护时HTTPS503，放行后正常。用sudoedit修改实际EnvironmentFile，保留秘密，只改：
 
 ```dotenv
 HOST="127.0.0.1"
 PORT="3000"
-TENANCY_PUBLIC_ORIGIN="https://observer.example.com"
+TENANCY_PUBLIC_ORIGIN="https://8.134.37.202"
 TENANCY_TRUST_PROXY="1"
 TENANCY_BACKEND_ENABLED="1"
 ```
 
-PUBLIC_ORIGIN必须是唯一HTTPS origin，不能有账号、路径、query或fragment。TRUST_PROXY=1只信任真实回环连接的Nginx；应用以socket事实校验远端，不能通过`X-Forwarded-For:127.0.0.1`改变连接身份。若不用本机代理而用远程负载均衡，不得直接套用此设置，应先单独设计可信代理边界。
+origin不写额外端口、路径、query或账号。只信任真实回环Nginx，3000不对公网开放。就绪离线命令也接受这个IP origin；环境开关不能代替六阶段就绪标记。本轮没有在生产设置这些值。
 
-升级期间先写环境但保持应用停止。六阶段验收和HTTPS完成后，按runbook执行本机离线就绪命令；单独设置环境变量不会开放升级库。环境变更需在批准的维护窗口启动/重启服务，本轮没有执行。
-
-后端直连的负向检查（仅在服务器本机）：
+放行后的本机负向检查（未就绪时应503）：
 
 ```sh
 curl -s -o /dev/null -w '%{http_code}\n' -H 'Content-Type: application/json' --data '{}' http://127.0.0.1:3000/api/auth/login
-curl -s -o /dev/null -w '%{http_code}\n' -H 'Content-Type: application/json' -H 'X-Forwarded-Proto: http' -H 'X-Forwarded-Host: observer.example.com' --data '{}' http://127.0.0.1:3000/api/auth/login
-curl -s -o /dev/null -w '%{http_code}\n' -H 'Content-Type: application/json' -H 'X-Forwarded-Proto: https' -H 'X-Forwarded-Host: attacker.example' --data '{}' http://127.0.0.1:3000/api/auth/login
+curl -s -o /dev/null -w '%{http_code}\n' -H 'Host: attacker.example' -H 'X-Forwarded-Proto: https' -H 'X-Forwarded-Host: 8.134.37.202' -H 'Content-Type: application/json' --data '{}' http://127.0.0.1:3000/api/auth/login
+curl -s -o /dev/null -w '%{http_code}\n' -H 'Host: 8.134.37.202' -H 'X-Forwarded-Proto: https' -H 'X-Forwarded-Host: attacker.example' -H 'Content-Type: application/json' --data '{}' http://127.0.0.1:3000/api/auth/login
 ```
 
-放行后的三条均应403，未就绪时为503；不能出现200。公网HTTP即使加伪造头也只能跳转，不能取得会话。经正常HTTPS入口发送空登录JSON应401（进入了正常身份校验）；伪造头会被Nginx覆盖成真实连接信息，不应因此取得额外权限。本机root自己发送正确的可信代理头属于已信任主机范围，不是对公网开放的绕过口。
+三项均403；正常HTTPS入口空登录为401。公网伪造Host被Nginx拒绝，伪造转发头被覆盖为真实值，不能取得额外权限。IP单元与真实HTTP集成测试同时覆盖超级管理员和租户用户。
 
-本轮副本实测：隔离Nginx5443/5444、应用5412；自签测试证书通过明确的`--cacert`验证，正常HTTPS临时测试账号登录200，空登录附伪造头401，HTTP308，后端直接HTTP/错proto/错host均403。没有在生产部署测试证书。
+## 4. 每日至少两次续期与每日告警
 
-## 4. 续期
+安装deploy hook（文件内容如下；必须先验证配置再reload）：
 
 ```sh
-sudo certbot renew --dry-run
 sudo install -d -m 755 /etc/letsencrypt/renewal-hooks/deploy
 sudoedit /etc/letsencrypt/renewal-hooks/deploy/reload-nginx.sh
 ```
 
-钩子内容：
-
 ```sh
 #!/bin/sh
 set -eu
-nginx -t
-systemctl reload nginx
+/usr/sbin/nginx -t
+/usr/bin/systemctl reload nginx
 ```
 
 ```sh
 sudo chmod 755 /etc/letsencrypt/renewal-hooks/deploy/reload-nginx.sh
-systemctl list-timers '*certbot*'
+sudo /snap/bin/certbot renew --dry-run --cert-name 8.134.37.202
 ```
 
-检查发行版是否已有续期timer；已有就沿用，不重复创建。若没有，建立本机Certbot服务/12小时timer执行`certbot renew --quiet`，启用后再次检查最近运行结果。挑战目录在最终HTTP/HTTPS配置中持续保留，续期不用停应用。
-
-仅在确认没有现成续期任务时，创建以下两个文件（先用`command -v certbot`核实ExecStart路径）：
+为确保频率，配置独立四次/日任务（每6小时一次，所有证书照常renew）；先核实`/snap/bin/certbot`路径。只运行一套续期timer，避免与snap自带任务重复：
 
 ```ini
 # /etc/systemd/system/period-observer-cert-renew.service
 [Unit]
-Description=Renew observer TLS certificates
+Description=Renew short-lived IP certificates
 [Service]
 Type=oneshot
-ExecStart=/usr/bin/certbot renew --quiet
+ExecStart=/snap/bin/certbot renew --quiet
 ```
 
 ```ini
 # /etc/systemd/system/period-observer-cert-renew.timer
 [Unit]
-Description=Check observer TLS certificates twice daily
+Description=Check IP certificate renewal four times daily
 [Timer]
-OnCalendar=*-*-* 00,12:00:00
-RandomizedDelaySec=1h
+OnCalendar=*-*-* 00,06,12,18:00:00
+RandomizedDelaySec=5min
 Persistent=true
 [Install]
 WantedBy=timers.target
 ```
 
+每日检查使用本仓库`check-ip-certificate.mjs`和三个`period-observer-cert-*`单元：检查IP SAN、生效时间、剩余天数；少于3天、缺文件、解析失败都退出1，写journal并触发`daemon.alert`和本机`wall`告警，不含Webhook，不向真实企业微信群发测试消息。运维监控应采集该failed单元/日志；本机无人登录时不能把wall当作已通知负责人。
+
 ```sh
+sudo install -m 644 "$TARGET_RELEASE/deploy/period-observer-cert-check.service" /etc/systemd/system/
+sudo install -m 644 "$TARGET_RELEASE/deploy/period-observer-cert-check.timer" /etc/systemd/system/
+sudo install -m 644 "$TARGET_RELEASE/deploy/period-observer-cert-alert@.service" /etc/systemd/system/
 sudo systemctl daemon-reload
-sudo systemctl enable --now period-observer-cert-renew.timer
-systemctl list-timers period-observer-cert-renew.timer
+if systemctl cat snap.certbot.renew.timer >/dev/null 2>&1; then sudo systemctl disable --now snap.certbot.renew.timer; fi
+sudo systemctl enable --now period-observer-cert-renew.timer period-observer-cert-check.timer
+sudo systemctl start period-observer-cert-check.service
+systemctl list-timers '*cert*'
+journalctl -u period-observer-cert-check.service -u period-observer-cert-renew.service --since today --no-pager
 ```
 
-## 5. Android必须同步改哪里
+两份renew单元需先保存上述内容。检查timer未来24小时四次续期、每日检查正常；ACME挑战路由持续保留，不能依赖人工每周更新。Rocky保留SELinux Enforcing，核对静态目录标签与`httpd_can_network_connect`，不清空防火墙。
 
-当前APK的地址和白名单写死8.134.37.202。本轮没有域名，不能直接替你发布HTTPS新版；仅服务端重定向不能完成跨域名换址。正式域名确定后改：
+## 5. Android 1.2.0 测试包与过渡期
 
-1. `android/app/build.gradle`：HOME_URL改为`https://正式域名/m`，提高versionCode（当前2，至少3）和versionName。
-2. `SitePolicy.java`：仅信任新HTTPS origin，准确匹配域名和端口；不能只改HOME_URL而保留旧IP判断，也不能改成任意域名都放行。
-3. `ExportController.java`：WebMessage导出允许来源改为新HTTPS origin，移除旧HTTP来源。
-4. `UpdateManifest.java`：更新清单地址改为`https://正式域名/app-downloads/latest.json`；下载包也必须匹配允许来源。
-5. `network_security_config.xml`：关闭明文流量，移除旧IP HTTP例外，使用正常系统CA验证。`MainActivity.java` 的关于信息同步改成新服务器及HTTPS说明。
+已修改HOME_URL为`https://8.134.37.202/m`；SitePolicy只认该IP的HTTPS默认443，ExportController仅允许HTTPS消息来源，UpdateManifest只从HTTPS下载清单和APK，network_security_config全局关闭明文。versionCode=3，versionName=1.2.0，包名不变。使用原签名构建，不能创建新密钥。[Android更新签名说明](https://developer.android.com/studio/publish/app-signing)。
 
-需要重新构建并签署APK，但应使用原来的签名密钥，不是新建另一把密钥。包名保持`com.aifx.observer`。Android更新需要签名兼容；HTTPS证书与APK签名是两套不同的证书。[Android官方签名说明](https://developer.android.com/studio/publish/app-signing)、[网络安全配置](https://developer.android.com/privacy-and-security/security-config)。
+测试包仅交用户，不上传服务器、不更改latest.json、不运行发布脚本。真机检查：原1.1.0覆盖安装、账号登录与重开/指纹、CSV导出、检查更新和下载校验；迁移清空会话后需重新登录。**当前生产尚无HTTPS，登录与在线下载不能先验收通过**；等IP证书/隔离HTTPS测试环境准备好再完成网络项。不能放宽证书校验或回退HTTP来通过测试。
 
-```powershell
-# 使用原SigningConfig，不带-CreateSigningKey；签名文件不能提交Git。
-./android/build-apk.ps1 -JavaHome 'D:/tools/jdk-17' -SdkRoot 'D:/tools/android-sdk' -SigningConfig 'D:/aifx/lottery-observer-github/outputs/android-signing/signing.json'
-```
+获准发布并且真机通过后，HTTPS清单指向`https://8.134.37.202/app-downloads/PeriodObserver-1.2.0.apk`。旧1.1.0接受同IP的HTTPS下载，因此旧HTTP清单可指向该HTTPS包；HTTP仍仅保留清单与这一个APK的精确静态路径作为过渡，绝不代理登录。
 
-构建会运行单元/Lint/签名检查，另用真机检查登录、指纹、CSV、同签名覆盖安装和更新下载。未经批准不运行发布脚本或上传签名密钥。
+过渡关闭条件：确认所有仍使用的旧APK已升级到code≥3，负责人验收新APK的HTTPS更新下载通过，观察旧HTTP清单/APK请求至少7天没有合法使用，负责人明确同意后删除80的两个下载location；其余308保留，**80的ACME挑战必须一直保留**。不能只等7天就自动关闭旧客户端更新路径。
 
-迁移会清空所有会话，原HTTP/IP Cookie也不能迁到新HTTPS域名，Android和网页都要重新登录。建议先通过新HTTPS下载页分发同签名新版；过渡期旧IP仅保留安装包下载/维护提示，不再代理业务登录。旧APK自动更新只信任旧IP时，先在它认可的下载入口分发同签名新版，或让用户通过浏览器打开正式HTTPS下载页安装，不能把旧白名单放宽为全域名。
+## 6. 本轮生产只读检查
+
+2026-12-11 02:48 UTC：SSH可用；Node24.23.0；外网80 TCP成功、443 ECONNREFUSED。服务器Nginx仅监听80，无443监听；UFW inactive；当前ACME测试路径404、匹配IP的站点没有独立webroot挑战location。snap存在，Certbot未安装，所以`--dry-run`没有执行，不声称ACME已通过。
+
+未读取云端安全组管理权限/凭证，无法直接核验阿里云安全组规则；80连通只证明该测试路径可达，443拒绝不能单独判断安全组允许或拒绝。没有安装Certbot、修改Nginx/安全组/防火墙、停止或重启生产服务，也没有申请正式证书。完整结果见本机`开发交接文档/tenancy-ip-生产只读检查.json`。

@@ -39,7 +39,7 @@ public class MainActivityTest {
         try (ActivityController<MainActivity> controller = Robolectric.buildActivity(MainActivity.class).setup()) {
             MainActivity activity = controller.get();
             WebView web = (WebView) ((FrameLayout) activity.findViewById(R.id.web_container)).getChildAt(0);
-            String page = "http://8.134.37.202/m?view=sources";
+            String page = "https://8.134.37.202/m?view=sources";
             web.getWebViewClient().onPageStarted(web, page, null);
             web.getWebViewClient().onReceivedError(web, request(false), null);
             assertEquals(View.GONE, activity.findViewById(R.id.error_panel).getVisibility());
@@ -60,7 +60,7 @@ public class MainActivityTest {
     }
     private static WebResourceRequest request(boolean mainFrame) {
         return new WebResourceRequest() {
-            @Override public Uri getUrl() { return Uri.parse("http://8.134.37.202/m?view=sources"); }
+            @Override public Uri getUrl() { return Uri.parse("https://8.134.37.202/m?view=sources"); }
             @Override public boolean isForMainFrame() { return mainFrame; }
             @Override public boolean isRedirect() { return false; }
             @Override public boolean hasGesture() { return false; }

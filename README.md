@@ -1,5 +1,7 @@
 # 期数采集台
 
+**六阶段代码已审阅，生产未上线。** 固定发布分支`release/tenancy-v1.0.0`、标签`tenancy-v1.0.0`；[完整提交清单与发布门禁](deploy/TENANCY-RELEASE.md)。入口确定为`https://8.134.37.202`，使用IP短期证书；Android新版先交真机测试，未通过不发布。仍不迁移生产、不写就绪标记；下方旧状态为历史。
+
 **阶段6待审，生产未上线。** 阶段5与CSV补正已审阅。已完成实际生产副本迁移/TLS/默认租户tick/加密快照回滚演练，以及全库原启用状态的完整私有清单和本机离线命令。详见[阶段6文件、实测和限制](deploy/TENANCY-STAGE6.md)、[上线回滚手册](deploy/TENANCY-RUNBOOK.md)、[HTTPS与Android](deploy/TENANCY-HTTPS.md)。生产就绪标记没有写入。下文较早进度是历史。
 
 **当前进度：阶段5待审，未上线。** 调度补正180d66d、阶段4的2c98a96已由用户审阅通过；CSV安全补正已独立提交a7dfa08。新增加密备份/导入页面、全库及单租户OBSENC01流式归档、新租户原子导入并暂停计划，见[阶段5文件清单、测试和限制](deploy/TENANCY-STAGE5.md)、[CSV补正](deploy/TENANCY-CSV-REVIEW.md)。阶段6尚未完成，生产不部署、不迁移，就绪开关不开放；下文较早进度段落为历史。

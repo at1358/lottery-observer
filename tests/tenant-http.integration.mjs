@@ -1,3 +1,4 @@
+import {hostFetch as fetch} from './fixtures/host-fetch.mjs';
 import {formulaSamples,parseCsv} from './fixtures/csv.mjs';
 import test,{before,after} from 'node:test';
 import assert from 'node:assert/strict';
@@ -16,7 +17,7 @@ const ids={comboA:randomUUID(),quickA:randomUUID(),comboB:randomUUID(),quickB:ra
 const json=(tenant,key,value)=>fixture.db.prepare('INSERT INTO settings(tenant_id,key,value) VALUES(?,?,?) ON CONFLICT(tenant_id,key) DO UPDATE SET value=excluded.value').run(tenant,key,JSON.stringify(value));
 function businessHash(){const hash=createHash('sha256');for(const table of [...PRIVATE_TABLES,'app_users'])hash.update(JSON.stringify(fixture.db.prepare('SELECT * FROM '+table+' ORDER BY rowid').all()));return hash.digest('hex');}
 async function request(method,path,body,user='b',extra={}){
- const response=await fetch(base+'/api/'+path,{method,headers:{'x-forwarded-proto':'https','x-forwarded-host':'observer-tenant-test.example',...(cookies[user]?{cookie:cookies[user]}:{}),...(body?{'Content-Type':'application/json'}:{}),...extra},...(body?{body:JSON.stringify(body)}:{})});
+ const response=await fetch(base+'/api/'+path,{method,headers:{'x-forwarded-proto':'https','x-forwarded-host':'observer-tenant-test.example',host:'observer-tenant-test.example',...(cookies[user]?{cookie:cookies[user]}:{}),...(body?{'Content-Type':'application/json'}:{}),...extra},...(body?{body:JSON.stringify(body)}:{})});
  const text=await response.text();let value;try{value=JSON.parse(text);}catch{value=text;}
  return {response,value,text,status:response.status};
 }
@@ -38,7 +39,7 @@ before(async()=>{
  server.stdout.on('data',()=>{});server.stderr.on('data',chunk=>{serverError+=chunk;});
  let ready=false;for(let i=0;i<80;i++){
   if(server.exitCode!==null)throw Error('Isolated server exited: '+serverError.slice(-2000));
-  try{const r=await fetch(base+'/api/auth/login',{method:'POST',headers:{'Content-Type':'application/json','x-forwarded-proto':'https','x-forwarded-host':'observer-tenant-test.example'},body:'{}'});if([401,403,503].includes(r.status)){ready=true;break;}}catch{}
+  try{const r=await fetch(base+'/api/auth/login',{method:'POST',headers:{'Content-Type':'application/json','x-forwarded-proto':'https','x-forwarded-host':'observer-tenant-test.example',host:'observer-tenant-test.example'},body:'{}'});if([401,403,503].includes(r.status)){ready=true;break;}}catch{}
   await new Promise(resolve=>setTimeout(resolve,250));
  }
  if(!ready)throw Error('Isolated server not ready: '+serverError.slice(-2000));
@@ -150,7 +151,7 @@ test('HTTP-POSITIVE cost and combinations calculate from this tenant only and ne
 });
 test('HTTP-MENU hidden desktop/mobile routes and foreign detail pages are 404, not just hidden buttons',async()=>{
  for(const [path,user] of [['/?view=sources','empty'],['/m?view=users','b'],['/materials/source-a','b'],['/m/materials/source-a','b'],['/self-materials/'+ids.customA,'b']]){
-  const r=await fetch(base+path,{headers:{cookie:cookies[user],'x-forwarded-proto':'https','x-forwarded-host':'observer-tenant-test.example'}});assert.equal(r.status,404,path);await r.text();
+  const r=await fetch(base+path,{headers:{cookie:cookies[user],'x-forwarded-proto':'https','x-forwarded-host':'observer-tenant-test.example',host:'observer-tenant-test.example'}});assert.equal(r.status,404,path);await r.text();
  }
 });
 test('HTTP-REVIEW original module permissions protect recycle restore/purge including mixed selections and quick workspace',async()=>{

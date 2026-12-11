@@ -1,4 +1,6 @@
-# Linux多租户阶段6交付（待审，未上线）
+# Linux多租户阶段6交付（已审阅，未上线）
+
+**b58d434已获用户审阅。** 发布/IP证书/Android补充以[TENANCY-RELEASE.md](TENANCY-RELEASE.md)、[现行HTTPS方案](TENANCY-HTTPS.md)及runbook为准；下面是b58d434实际副本演练的历史记录，不表示本次又访问或部署生产。
 
 前置阶段5 `46b9c25` 和CSV补正 `a7dfa08` 已由用户审阅通过。本轮分支 `feat/linux-tenancy-stage6`。本轮实际通过SSH在生产服务器生成一致性副本，并在root私有目录运行迁移/HTTP/TLS/回滚演练；**没有迁移生产库、部署代码、切换current、重启/停止生产服务、配置生产证书、写生产就绪标记或发送真实企业微信消息**。
 

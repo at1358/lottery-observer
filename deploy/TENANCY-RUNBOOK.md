@@ -1,11 +1,11 @@
 # Linux多租户上线与回滚手册
 
-**这是未来维护窗口的操作步骤，本轮没有在生产执行迁移、部署、服务停止/重启、Nginx重载或就绪标记。阶段6交付仍须审阅。** 所有口令在交互终端输入，不放在命令行、环境变量、日志、工单或文件。不要开启`set -x`。生产源代码/数据库不能用于直接跑测试。
+**六阶段代码已审阅。本文件仅供负责人确定维护时间并授权后执行；本轮不部署、不迁移生产、不写就绪标记。** 所有口令在交互终端输入，不放在命令行、环境变量、日志、工单或文件。不要开启`set -x`。生产源代码/数据库不能用于直接跑测试。
 
 ## 0. 维护窗口前准备
 
-1. 审阅全部六阶段；选定已验收提交，提前构建Linux运行包、上传至新的release目录。不要在停机期间npm安装或编译。
-2. 按[TENANCY-HTTPS.md](TENANCY-HTTPS.md)准备正式域名、有效证书、Nginx配置与续期；提前准备同签名HTTPS新版Android安装包。
+1. 固定发布分支`release/tenancy-v1.0.0`和标签`tenancy-v1.0.0`，只从该标签构建；标签后的修复另行审阅，用新标签，不移动原标签。不要在停机期间npm安装或编译。
+2. 按[TENANCY-HTTPS.md](TENANCY-HTTPS.md)准备8.134.37.202的IP短期证书、Nginx、每6小时续期和每日告警；Android同签名测试包先交用户真机验收，未通过不发布。
 3. 服务器本机root终端执行；`systemctl show`确认真实EnvironmentFile和WorkingDirectory，仅读DATA_DIR，不显示整份含令牌的环境文件。
 
 ```sh
@@ -15,7 +15,8 @@ NODE_BIN=/opt/period-observer-node/current/bin/node
 SOURCE_DIR=/opt/lottery-observer-source
 CURRENT=/opt/period-observer/current
 OLD_RELEASE=$(readlink -f "$CURRENT")
-TARGET_RELEASE=/opt/period-observer/releases/REPLACE_WITH_APPROVED_RELEASE
+RELEASE_TAG=tenancy-v1.0.0
+TARGET_RELEASE=/opt/period-observer/releases/$RELEASE_TAG
 DATA_DIR=/var/lib/period-observer
 BACKUP_DIR=/var/backups/period-observer/tenancy-$(date -u +%Y%m%dT%H%M%SZ)
 systemctl show period-observer -p EnvironmentFiles -p WorkingDirectory -p User -p Group
@@ -26,7 +27,30 @@ install -d -m 700 "$BACKUP_DIR"
 df -h "$DATA_DIR" "$BACKUP_DIR"
 ```
 
-检查点：替换TARGET_RELEASE，确认它不是旧current；DATA_DIR必须与服务环境一致。记录OLD_RELEASE和实际部署提交。备份目录至少有2倍逻辑库大小+64MiB空闲，另留WAL和日常增长空间；完整恢复按阶段5预留6倍文件大小。路径不一致、空间不足就停止，不猜路径。
+检查点：TARGET_RELEASE必须是该标签构建目录，确认不是旧current；DATA_DIR必须与服务环境一致。记录OLD_RELEASE和实际部署提交。备份目录至少有2倍逻辑库大小+64MiB空闲，另留WAL和日常增长空间；完整恢复按阶段5预留6倍文件大小。路径不一致、空间不足就停止，不猜路径。
+
+维护窗口前，在Node24构建机从固定标签生成制品：
+
+```sh
+git -C "$SOURCE_DIR" fetch origin tag tenancy-v1.0.0
+BUILD_DIR=$(mktemp -d /tmp/tenancy-build.XXXXXX)
+git -C "$SOURCE_DIR" worktree add --detach "$BUILD_DIR" tenancy-v1.0.0
+cd "$BUILD_DIR"
+npm ci
+node scripts/build-linux.mjs
+printf '%s\n' tenancy-v1.0.0 > dist-linux/RELEASE_TAG
+git rev-parse HEAD > dist-linux/RELEASE_COMMIT
+install -d -m 700 "$SOURCE_DIR/outputs"
+tar -czf "$SOURCE_DIR/outputs/period-observer-tenancy-v1.0.0.tar.gz" -C dist-linux .
+sha256sum "$SOURCE_DIR/outputs/period-observer-tenancy-v1.0.0.tar.gz"
+```
+
+仅在获准时把核验过摘要的制品解压至新的TARGET_RELEASE；不运行自动安装脚本提前切current或启用timer。服务端继续核对制品标记和标签：
+
+```sh
+test "$(cat "$TARGET_RELEASE/RELEASE_TAG")" = "$RELEASE_TAG"
+test "$(cat "$TARGET_RELEASE/RELEASE_COMMIT")" = "$(git -C "$SOURCE_DIR" rev-parse "$RELEASE_TAG^{commit}")"
+```
 
 ## 1. 在线一致性副本与只读预检
 
@@ -78,7 +102,44 @@ printf '%s\n' "$OLD_RELEASE" > "$BACKUP_DIR/release.before"
 
 ## 4. 环境、权限、代码和就绪确认
 
-用sudoedit修改真实EnvironmentFile，保留所有原有秘密，仅配置HOST=127.0.0.1、PORT=3000、TENANCY_PUBLIC_ORIGIN=https://正式域名、TENANCY_TRUST_PROXY=1、TENANCY_BACKEND_ENABLED=1。不得先开放HTTP租户登录。
+用sudoedit修改真实EnvironmentFile，保留所有原有秘密，仅配置HOST=127.0.0.1、PORT=3000、TENANCY_PUBLIC_ORIGIN=https://8.134.37.202、TENANCY_TRUST_PROXY=1、TENANCY_BACKEND_ENABLED=1。不得先开放HTTP租户登录。
+
+**切换current前**必须读取两个单元及所有drop-in，并检查有效参数（已按第2节停服务并等待原子任务结束）：
+
+```sh
+systemctl cat period-observer.service period-observer-tick.service
+systemctl cat period-observer.service period-observer-tick.service > "$BACKUP_DIR/units.before.txt"
+systemctl show period-observer.service period-observer-tick.service -p ExecStart -p WorkingDirectory
+```
+
+两个ExecStart的脚本必须分别为`/opt/period-observer/current/server.js`和`/opt/period-observer/current/tick.mjs`；Node为`/opt/period-observer-node/current/bin/node`，WorkingDirectory都为`/opt/period-observer/current`。不能指向平铺旧目录或具体旧release。完整单元输出仅保存在服务器私有目录，不分享可能含Environment的内容。
+
+仅在不符合时添加以下最小drop-in；保留原User、EnvironmentFile及权限加固，不替换整份单元：
+
+```sh
+for unit in period-observer period-observer-tick; do
+  override="/etc/systemd/system/$unit.service.d/90-tenancy-release-path.conf"
+  if test -f "$override"; then cp -p "$override" "$BACKUP_DIR/$unit.override.before"; else touch "$BACKUP_DIR/$unit.override.absent"; fi
+  install -d -m 755 "/etc/systemd/system/$unit.service.d"
+done
+cat > /etc/systemd/system/period-observer.service.d/90-tenancy-release-path.conf <<'UNIT'
+[Service]
+WorkingDirectory=/opt/period-observer/current
+ExecStart=
+ExecStart=/opt/period-observer-node/current/bin/node /opt/period-observer/current/server.js
+UNIT
+cat > /etc/systemd/system/period-observer-tick.service.d/90-tenancy-release-path.conf <<'UNIT'
+[Service]
+WorkingDirectory=/opt/period-observer/current
+ExecStart=
+ExecStart=/opt/period-observer-node/current/bin/node /opt/period-observer/current/tick.mjs
+UNIT
+systemctl daemon-reload
+systemctl cat period-observer.service period-observer-tick.service
+systemctl show period-observer.service period-observer-tick.service -p ExecStart -p WorkingDirectory
+```
+
+daemon-reload不会启动服务。若更晚drop-in仍覆盖路径则停止人工核对，不删除不明配置。
 
 ```sh
 sudoedit /etc/period-observer.env
@@ -92,7 +153,15 @@ ln -s "$TARGET_RELEASE" /opt/period-observer/current.tenancy-new
 mv -Tf /opt/period-observer/current.tenancy-new "$CURRENT"
 ```
 
-检查点：新软链接指向已验收目录，原release保留。不要递归chown整个磁盘或删除旧release。即使设置了环境变量，缺少就绪标记仍应503。
+**切换current后再次核对：**
+
+```sh
+systemctl cat period-observer.service period-observer-tick.service
+systemctl show period-observer.service period-observer-tick.service -p ExecStart -p WorkingDirectory
+readlink -f /opt/period-observer/current
+```
+
+检查点：两个有效ExecStart仍指向current下的server.js/tick.mjs，新软链接指向标签构建目录，原release保留。不要递归chown整个磁盘或删除旧release。即使设置了环境变量，缺少就绪标记仍应503。
 
 先预览再启用，两个命令都需输入现有超级管理员admin的密码，并逐字输入工具显示的主机名、数据库绝对路径、HTTPS origin、六阶段验收确认内容：
 
@@ -128,10 +197,41 @@ rm -f /run/period-observer-maintenance
 普通0010升级保留原enabled和计划，**不要**执行全库恢复清单命令；它会拒绝没有清单的数据库。核验后：
 
 ```sh
+TICK_CHECK_FROM=$(date -u '+%Y-%m-%d %H:%M:%S UTC')
+TICK_CHECK_EPOCH=$(date +%s)
 systemctl start period-observer-tick.timer
 systemctl list-timers period-observer-tick.timer
-journalctl -u period-observer-tick.service -n 20 --no-pager
+# 观察完整2分钟，不手动额外触发tick
+for round in 1 2 3 4; do
+  sleep 30
+  systemctl show period-observer-tick.service -p ActiveState -p Result -p ExecMainStatus
+  journalctl -u period-observer-tick.service --since "$TICK_CHECK_FROM" --no-pager
+done
+journalctl -u period-observer-tick.service --since "$TICK_CHECK_FROM" --no-pager > "$BACKUP_DIR/tick-first-two-minutes.log"
+if grep -E '(^|[^0-9])(403|503)([^0-9]|$)|Local scheduled request failed|Failed with result' "$BACKUP_DIR/tick-first-two-minutes.log"; then
+  echo 'STOP: investigate tick authorization/readiness or scheduling failure'
+  systemctl stop period-observer-tick.timer
+  exit 1
+fi
 ```
+
+日志可能只有通用Local scheduled request failed，还必须确认Result=success、ExecMainStatus=0；不能只搜不到403/503就通过。再只读检查默认租户状态，不触发额外业务：
+
+```sh
+"$NODE_BIN" --input-type=module - "$DATA_DIR/observer.sqlite" "$TICK_CHECK_EPOCH" <<'NODE'
+import {DatabaseSync} from 'node:sqlite';
+const db=new DatabaseSync(process.argv[2],{readOnly:true});
+try {
+ const since=Number(process.argv[3])*1000;
+ const rows=db.prepare("SELECT key,value FROM settings WHERE tenant_id='default' AND key IN ('tenantTickState','tenantTickState:deadline','tenantTickState:critical','tenantTickState:normal')").all();
+ const states=rows.map(r=>{const v=JSON.parse(r.value);return {key:r.key,status:v.status,lastRun:v.lastRun,finishedAt:v.finishedAt,fresh:Date.parse(v.lastRun)>=since};});
+ console.log(JSON.stringify(states,null,2));
+ if(!['deadline','critical','normal'].every(p=>states.some(s=>s.key==='tenantTickState:'+p&&s.fresh&&['success','partial','yielded'].includes(s.status))))process.exitCode=2;
+} finally {db.close();}
+NODE
+```
+
+新调度实际写tenantTickState:deadline/critical/normal，旧无后缀键可能不更新。三项lastRun须晚于启用timer；partial表示业务失败，须核对原因。未更新、门禁错误或进程失败时先停timer并保留日志，核对令牌、HTTPS、就绪和release，必要时按第7节回滚；不能直接强杀未结束的开奖原子任务。
 
 如果走的是阶段5“全库导入独立新库”的灾备流程，先停应用和timer、验证新文件、安装到DATA_DIR、按前文就绪/HTTPS步骤验证；全库恢复默认仍暂停。随后才使用以下专用命令。
 
@@ -172,6 +272,13 @@ for suffix in -wal -shm -journal; do
 done
 install -m 600 -o "$APP_USER" -g "$APP_GROUP" "$BACKUP_DIR/rollback-verified.sqlite" "$DATA_DIR/observer.sqlite"
 cp -p "$BACKUP_DIR/environment.before" /etc/period-observer.env
+# 仅恢复本轮记录的路径drop-in；其他单元和drop-in不动
+for unit in period-observer period-observer-tick; do
+  override="/etc/systemd/system/$unit.service.d/90-tenancy-release-path.conf"
+  if test -f "$BACKUP_DIR/$unit.override.before"; then cp -p "$BACKUP_DIR/$unit.override.before" "$override";
+  elif test -f "$BACKUP_DIR/$unit.override.absent"; then rm -f "$override"; fi
+done
+systemctl daemon-reload
 ln -s "$OLD_RELEASE" /opt/period-observer/current.rollback-new
 mv -Tf /opt/period-observer/current.rollback-new "$CURRENT"
 systemctl start period-observer.service
@@ -189,7 +296,10 @@ systemctl start period-observer.service
 - 业务：21:30/21:35截止、配置的21:38或21:40开奖、21:45自建、21:50模拟；推送去重和失败重试；缺失资料不进入正确率分母。
 - 默认租户历史资料数量/首次原文、账本余额、最新错误/正确期号；新租户仍不包含其他租户数据。
 - WebHook、提醒和采集计划状态，尤其灾备全库恢复后哪些租户已明确恢复；只用真实业务计划，不发送“测试”群消息。
-- 磁盘、WAL、备份、证书有效期及续期timer。七天内保留旧release、迁移前加密快照和失败库；不要自动清理原文/版本/快照。
+- IP短期证书剩余天数：每天运行`"$NODE_BIN" "$TARGET_RELEASE/deploy/check-ip-certificate.mjs"`，不少于3天；检查每日告警单元和每6小时续期timer/日志。少于3天立即处理，不等观察结束；80挑战路由一直保留。
+- 磁盘、WAL、备份。七天内保留旧release、迁移前加密快照和失败库；不要自动清理原文/版本/快照。
+
+可选jobs复合索引与运行日志保留期限，放在7天观察期结束后作为独立迁移提案另行审阅。本标签不包含这些迁移，不自动删除运行日志或原文/历史证据。
 
 当前生产副本41MB实测：VACUUM 0.272秒，初始哈希2.022秒，迁移+加密快照5.185秒，新应用启动0.714秒，隔离HTTPS0.565秒，新巡检41.078秒，回滚解密核对3.933秒。旧程序7批合计6.107秒与新程序1轮均成功72、失败51、剩余0；两边186次外部访问全部模拟503，51个失败是测试情景，不是生产故障。新请求限频造成额外等待，仍在两分钟验收范围内。
 

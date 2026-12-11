@@ -178,7 +178,7 @@ public final class MainActivity extends FragmentActivity {
                         clearLogin();
                     }).show(); break;
                 case 5: new AlertDialog.Builder(this).setTitle(getString(R.string.app_name) + " " + BuildConfig.VERSION_NAME)
-                    .setMessage("连接服务器：8.134.37.202\n登录最长保留90天，改密、停用账号或退出后需重新登录。\n支持指纹解锁和服务器版本更新。网页功能更新后，重新打开即可使用。\n\n当前连接为 HTTP，登录传输未加密。")
+                    .setMessage("连接服务器：8.134.37.202\n登录最长保留90天，改密、停用账号或退出后需重新登录。\n支持指纹解锁和服务器版本更新。网页功能更新后，重新打开即可使用。\n\n当前连接为 HTTPS，使用系统证书验证。")
                     .setPositiveButton("知道了", null).show(); break;
                 case 6: appLock.toggle(); break;
                 case 7: updates.check(true); break;

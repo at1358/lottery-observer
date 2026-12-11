@@ -1,0 +1,6 @@
+[Unit]
+Description=Local alert for failed IP TLS certificate check
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/logger -p daemon.alert -t period-observer-tls "ALERT: %i failed; check IP certificate expiry and renewal immediately"
+ExecStart=/usr/bin/wall -n "Period Observer TLS ALERT: IP certificate check failed; inspect journalctl -u period-observer-cert-check.service"
