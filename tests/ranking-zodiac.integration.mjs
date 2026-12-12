@@ -39,15 +39,17 @@ test('create/update/delete statistics, historical counts, pagination and filters
  const original=()=>JSON.stringify({settings:f.db.prepare("SELECT * FROM settings WHERE key<>'rankingZodiacPlans' ORDER BY tenant_id,key").all(),draws:f.db.prepare('SELECT * FROM draws ORDER BY tenant_id,id').all()});const before=original();
  let r=await api('a','ranking/zodiacs');assert.equal(r.status,200,JSON.stringify(r.value));assert.equal(r.value.result,null);
  r=await api('a','ranking/zodiacs/save',{name:'杀3肖',year:2026,count:3,revision:r.value.revision});assert.equal(r.status,200,JSON.stringify(r.value));planA=r.value.id;
- let state=(await api('a','ranking/zodiacs?plan='+planA)).value;assert.equal(state.result.stats.total,60);assert.equal(state.result.stats.settled,59);assert.equal(state.result.count,60);assert.equal(state.result.rows.length,25);assert.equal(state.result.rows[0].issue,'060');assert.ok(state.result.rows.every(row=>row.selected.every(item=>item.name.startsWith('default'))));
+ let state=(await api('a','ranking/zodiacs?plan='+planA)).value;assert.equal(state.result.stats.total,60);assert.equal(state.result.stats.settled,59);assert.equal(state.result.count,60);assert.equal(state.result.rows.length,25);assert.equal(state.result.rows[0].issue,'060');assert.ok(state.result.rows.every(row=>row.selected.every(item=>item.name.startsWith('default'))));assert.equal(state.result.plan.position,'bottom');
  r=await api('a','ranking/zodiacs?plan='+planA+'&page=3');assert.equal(r.value.result.rows.length,10);assert.equal(r.value.result.page,3);
  r=await api('a','ranking/zodiacs?plan='+planA+'&status=loss');assert.equal(r.value.result.count,state.result.stats.loss);assert.equal(r.value.result.stats.settled,59);assert.ok(r.value.result.rows.every(row=>row.status==='loss'));
  await denied('b','ranking/zodiacs?plan='+planA);
- r=await api('a','ranking/zodiacs/save',{id:planA,name:'杀4肖',year:2026,count:4,revision:state.revision});assert.equal(r.status,200);state=(await api('a','ranking/zodiacs?plan='+planA)).value;assert.equal(state.result.plan.count,4);
+ r=await api('a','ranking/zodiacs/save',{id:planA,name:'头部4栏',year:2026,count:4,position:'top',revision:state.revision});assert.equal(r.status,200);state=(await api('a','ranking/zodiacs?plan='+planA)).value;assert.equal(state.result.plan.count,4);assert.equal(state.result.plan.position,'top');assert.ok(state.result.rows.every(row=>row.selected.every((item,i)=>item.rank===i+1)));
+ r=await api('a','ranking/zodiacs/save',{name:'bad position',year:2026,count:2,position:'head',revision:state.revision});assert.equal(r.status,400);assert.equal((await api('a','ranking/zodiacs')).value.revision,state.revision);
  const stale=await api('a','ranking/zodiacs/save',{id:planA,name:'stale',year:2026,count:2,revision:''});assert.equal(stale.status,409);
  const empty=(await api('b','ranking/zodiacs')).value;r=await api('b','ranking/zodiacs/save',{name:'B only',year:2026,count:2,revision:empty.revision});assert.equal(r.status,200);planB=r.value.id;
  const revision=(await api('a','ranking/zodiacs')).value.revision;
  const concurrent=await Promise.all(['并发方案A','并发方案B'].map(name=>api('a','ranking/zodiacs/save',{id:planA,name,year:2026,count:4,revision})));assert.deepEqual(concurrent.map(r=>r.status).sort(),[200,409]);
+ state=(await api('a','ranking/zodiacs?plan='+planA)).value;assert.equal(state.result.plan.position,'top');assert.equal(state.plans.find(p=>p.id===planA).position,'top');
  assert.equal(original(),before);
 });
 test('cross-tenant IDs and forged tenant fields/headers cannot access or alter plans',async()=>{

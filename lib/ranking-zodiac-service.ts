@@ -4,7 +4,7 @@ import {buildZodiacRankingHistory,validateZodiacRankingPlan} from './ranking-zod
 import {requireTenantPoint} from './tenant-access';
 
 const key='rankingZodiacPlans';
-type Plan={id:string;name:string;year:number;count:number;createdAt:string};
+type Plan={id:string;name:string;year:number;count:number;position?:'top'|'bottom';createdAt:string};
 type Settings={revision:string;plans:Plan[]};
 async function readSettings(){
  const [row]=await list('SELECT value FROM settings WHERE key=?',key);
@@ -19,12 +19,13 @@ async function writeSettings(input:{revision?:string},change:(plans:Plan[])=>Pla
  if(!result.meta.changes)throw Object.assign(Error('统计方案已被修改，请刷新后重试'),{status:409});
  return next;
 }
-export async function saveZodiacRanking(input:{id?:string;revision?:string;name:string;year:number;count:number}){
- const config=validateZodiacRankingPlan(input),id=input.id||crypto.randomUUID();
+export async function saveZodiacRanking(input:{id?:string;revision?:string;name:string;year:number;count:number;position?:'top'|'bottom'}){
+ const id=input.id||crypto.randomUUID();
  const value=await writeSettings(input,plans=>{
   const old=plans.find(plan=>plan.id===id);
   if(input.id&&!old)throw Object.assign(Error('统计方案不存在'),{status:404});
   if(!old&&plans.length>=20)throw Error('最多创建20个杀肖统计方案');
+  const config=validateZodiacRankingPlan({...input,position:input.position===undefined?old?.position:input.position});
   const plan={...config,id,createdAt:old?.createdAt||new Date().toISOString()};
   return old?plans.map(item=>item.id===id?plan:item):[...plans,plan];
  });

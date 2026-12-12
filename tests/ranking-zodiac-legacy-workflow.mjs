@@ -15,8 +15,11 @@ try{
  await api('auth/login',{username:'qa-admin',password:'Local-only-admin-Password-9276'});
  const before=hash(),initial=await api('ranking/zodiacs');assert.equal(initial.result,null);
  const created=await api('ranking/zodiacs/save',{name:'QA 单租户底部杀肖',year:2097,count:1,revision:initial.revision});
- let state=await api('ranking/zodiacs?plan='+created.id);assert.equal(state.result.stats.total,4);assert.equal(state.result.stats.settled,3);assert.ok(state.result.rows.every(r=>r.selected.length===1));assert.equal(hash(),before);
+ let state=await api('ranking/zodiacs?plan='+created.id);assert.equal(state.result.stats.total,4);assert.equal(state.result.stats.settled,3);assert.ok(state.result.rows.every(r=>r.selected.length===1));assert.equal(state.result.plan.position,'bottom');assert.equal(hash(),before);
  await api('ranking/zodiacs/save',{id:created.id,name:'QA 编辑',year:2097,count:1,revision:state.revision});state=await api('ranking/zodiacs?plan='+created.id);assert.equal(state.result.plan.name,'QA 编辑');assert.equal(hash(),before);
+ await api('ranking/zodiacs/save',{id:created.id,name:'QA 头部',year:2097,count:1,position:'top',revision:state.revision});state=await api('ranking/zodiacs?plan='+created.id);assert.equal(state.result.plan.position,'top');assert.ok(state.result.rows.every(r=>r.selected.every(s=>s.rank===1)));assert.equal(hash(),before);
+ await api('ranking/zodiacs/save',{id:created.id,name:'QA 旧客户端编辑',year:2097,count:1,revision:state.revision});state=await api('ranking/zodiacs?plan='+created.id);assert.equal(state.result.plan.position,'top');
+ await api('ranking/zodiacs/save',{name:'bad position',year:2097,count:1,position:'head',revision:state.revision},400);assert.equal((await api('ranking/zodiacs')).revision,state.revision);
  await api('ranking/zodiacs/save',{name:'bad',year:2097,count:13,revision:state.revision},400);
  await api('auth/login',{username:'qa-viewer',password:'Reset-local-only-password-9276'});
  assert.equal((await api('ranking/zodiacs')).result.stats.settled,3);
@@ -24,5 +27,5 @@ try{
  assert.equal(hash(),before);
  await api('auth/login',{username:'qa-admin',password:'Local-only-admin-Password-9276'});
  await api('ranking/zodiacs/delete',{id:created.id,revision:state.revision});assert.equal((await api('ranking/zodiacs')).plans.length,0);await api('ranking/zodiacs?plan='+created.id,undefined,404);assert.equal(hash(),before);
- console.log('PASS: legacy single-tenant zodiac ranking save/read/edit/delete, full-history stats, independent review, readonly denial, invalid count and immutable original datasets. No external sends.');
+ console.log('PASS: legacy single-tenant top/bottom zodiac ranking save/read/edit/delete, old-client position preservation, full-history stats, independent review, readonly denial, invalid position/count and immutable original datasets. No external sends.');
 }finally{db.close();}
