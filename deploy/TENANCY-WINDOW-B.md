@@ -1,7 +1,7 @@
-# 窗口B逐条命令清单：tenancy-v1.0.2 / 2026-12-17（待负责人确认）
+# 窗口B逐条命令清单：tenancy-v1.0.3 / 2026-12-17（待负责人确认）
 
 
-版本模板（待填入经批准的提交及制品摘要），绑定不可变标签`tenancy-v1.0.2`、提交`__APPROVED_COMMIT__`。正式操作只使用交付时填写完整SHA和制品摘要的本地逐条清单。本模板含__APPROVED_*占位符，不能直接执行；原标签不移动。**现在仅供审阅，不执行下列生产写入命令。** 12月12日已授权的服务器操作仅为只读VACUUM副本和0700独立副本演练，生产数据库、current、业务配置和服务未更改。
+版本模板（待填入经批准的提交及制品摘要），绑定不可变标签`tenancy-v1.0.3`、提交`__APPROVED_COMMIT__`。正式操作只使用交付时填写完整SHA和制品摘要的本地逐条清单。本模板含__APPROVED_*占位符，不能直接执行；原标签不移动。**现在仅供审阅，不执行下列生产写入命令。** 12月12日已授权的服务器操作仅为只读VACUUM副本和0700独立副本演练，生产数据库、current、业务配置和服务未更改。
 
 待负责人逐项确认：
 
@@ -15,16 +15,16 @@ A7真机已由用户确认通过，34号记录确认A4恢复；公共清单仍1.
 
 | 内容 | 固定值 |
 | --- | --- |
-| 业务包 | `period-observer-tenancy-v1.0.2.tar.gz`，大小见批准的制品清单 |
+| 业务包 | `period-observer-tenancy-v1.0.3.tar.gz`，大小见批准的制品清单 |
 | 业务包SHA-256 | `__APPROVED_ARTIFACT_SHA256__` |
 | 原签名APK | `PeriodObserver-1.2.0.apk`，versionCode=3 |
 | APK SHA-256 | `c72f963e85dbaf2d871d477b261dcd8ed8120fe951d0b694736a47c1381b29a8` |
 
-业务包本机位置：`D:\aifx\lottery-observer-github\outputs\tenancy-release-v101\outputs\period-observer-tenancy-v1.0.2.tar.gz`。APK本机位置：`D:\aifx\lottery-observer-github\outputs\android-release\PeriodObserver-1.2.0.apk`。真机验收与正式发布只使用原签名包，CI的未签名APK不能代替。
+业务包本机位置：`D:\aifx\lottery-observer-github\outputs\tenancy-release-v101\outputs\period-observer-tenancy-v1.0.3.tar.gz`。APK本机位置：`D:\aifx\lottery-observer-github\outputs\android-release\PeriodObserver-1.2.0.apk`。真机验收与正式发布只使用原签名包，CI的未签名APK不能代替。
 
 所有服务器段在本人root SSH的**交互Bash**逐段执行，不把整个文档一次粘贴执行，不使用set -x。遇到输入口令/确认文本就由负责人接管TTY。每一检查点不符先停报；20:00尚未验收完成按第7节，20:30前恢复正常业务。
 
-**本次待确认执行日期：2026-12-17（周四）14:00，北京时间。这里只交付上线准备，不代表已获正式开工确认。** 发布分支仍为`release/tenancy-v1.0.0`，新固定标签为`tenancy-v1.0.2`，已合入生产热修复78c1004/f7eadd1、杀肖统计11477d5/3cbe1fc及头部N栏a8436f6/f8e67a4。原`tenancy-v1.0.0`不移动。当天须重新从最新生产库取得一致性副本并预检；12月13日准备报告不能替代当天预检。
+**本次待确认执行日期：2026-12-17（周四）14:00，北京时间。这里只交付上线准备，不代表已获正式开工确认。** 发布分支仍为`release/tenancy-v1.0.0`，新固定标签为`tenancy-v1.0.3`，已合入生产热修复78c1004/f7eadd1、杀肖统计11477d5/3cbe1fc及头部N栏a8436f6/f8e67a4。原`tenancy-v1.0.0`不移动。当天须重新从最新生产库取得一致性副本并预检；12月13日准备报告不能替代当天预检。
 
 执行前负责人须确认本清单、Android 1.1.0→1.2.0真机覆盖安装/登录/导出/退出/更新全部通过，并取得至少一次**timer触发的正式自动续期**证据。12月12日的手动force-renewal及dry-run均不计入该门禁。缺项保持旧版运行，不开始维护。
 
@@ -55,7 +55,7 @@ PY
 
 ## 0. 维护窗口前准备
 
-1. 固定发布分支`release/tenancy-v1.0.0`和标签`tenancy-v1.0.2`，只从该标签构建；标签后的修复另行审阅，用新标签，不移动原标签。不要在停机期间npm安装或编译。
+1. 固定发布分支`release/tenancy-v1.0.0`和标签`tenancy-v1.0.3`，只从该标签构建；标签后的修复另行审阅，用新标签，不移动原标签。不要在停机期间npm安装或编译。
 2. 窗口A已完成IP HTTPS、每6小时续期、每日检查及独立机器人告警。监控固定在`/opt/period-observer-cert-monitor`，不跟随current、不重装，也不把CERT_ALERT_WEBHOOK搬进应用环境/备份。Android必须先取得真机验收；推广公共APK清单需负责人确认，窗口A的定向测试不代表全站发布。
 3. 服务器本机root终端执行；`systemctl show`确认真实EnvironmentFile和WorkingDirectory，仅读DATA_DIR，不显示整份含令牌的环境文件。
 
@@ -67,13 +67,13 @@ NODE_BIN=/opt/period-observer-node/current/bin/node
 CURRENT=/opt/period-observer/current
 NGINX_SITE=/etc/nginx/conf.d/period-observer.conf
 OLD_RELEASE=$(readlink -f "$CURRENT")
-RELEASE_TAG=tenancy-v1.0.2
+RELEASE_TAG=tenancy-v1.0.3
 RELEASE_COMMIT=__APPROVED_COMMIT__
 ARTIFACT_SHA256=__APPROVED_ARTIFACT_SHA256__
 TARGET_RELEASE=/opt/period-observer/releases/$RELEASE_TAG
 DATA_DIR=/var/lib/period-observer
 BACKUP_DIR=/var/backups/period-observer/tenancy-$(date -u +%Y%m%dT%H%M%SZ)
-B_STATE_DIR=/root/private/window-b-tenancy-v1.0.2
+B_STATE_DIR=/root/private/window-b-tenancy-v1.0.3
 test ! -e "$B_STATE_DIR/env.sh"
 test "$OLD_RELEASE" != "$TARGET_RELEASE"
 test -f "$DATA_DIR/observer.sqlite"
@@ -100,9 +100,9 @@ df -h "$DATA_DIR" "$BACKUP_DIR"
 ```sh
 set -euo pipefail
 umask 077
-test -O /root/private/window-b-tenancy-v1.0.2/env.sh
-test "$(stat -c %a /root/private/window-b-tenancy-v1.0.2/env.sh)" = 600
-. /root/private/window-b-tenancy-v1.0.2/env.sh
+test -O /root/private/window-b-tenancy-v1.0.3/env.sh
+test "$(stat -c %a /root/private/window-b-tenancy-v1.0.3/env.sh)" = 600
+. /root/private/window-b-tenancy-v1.0.3/env.sh
 printf 'B_STATE %s %s %s\n' "$BACKUP_DIR" "$OLD_RELEASE" "$RELEASE_TAG"
 # 先核对current、维护标记、服务和migration.json，确定上次停在哪；未查明前不重跑迁移。
 ```
@@ -111,7 +111,7 @@ printf 'B_STATE %s %s %s\n' "$BACKUP_DIR" "$OLD_RELEASE" "$RELEASE_TAG"
 
 ```sh
 b_check_window
-ARTIFACT_INPUT=/root/private/window-b/period-observer-tenancy-v1.0.2.tar.gz
+ARTIFACT_INPUT=/root/private/window-b/period-observer-tenancy-v1.0.3.tar.gz
 test -f "$ARTIFACT_INPUT"
 printf '%s  %s\n' "$ARTIFACT_SHA256" "$ARTIFACT_INPUT" | sha256sum -c -
 test ! -e "$TARGET_RELEASE"

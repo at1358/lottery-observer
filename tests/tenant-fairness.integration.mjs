@@ -1,8 +1,11 @@
-import test from 'node:test';import assert from 'node:assert/strict';import {spawn} from 'node:child_process';import {writeFileSync} from 'node:fs';import path from 'node:path';import {pathToFileURL} from 'node:url';
+import test from 'node:test';import assert from 'node:assert/strict';import {spawn} from 'node:child_process';import {renameSync,writeFileSync} from 'node:fs';import path from 'node:path';import {pathToFileURL} from 'node:url';
 import {tenantFixture,acceptAllStagesForIsolatedTest} from './fixtures/tenant-database.mjs';import {runTickRound} from '../deploy/tick-driver.mjs';
 test('real HTTP five-tenant phased tick: timeout sources yield; four other draws and all cutoffs are timely; atomic sync survives client departure',async()=>{
  const f=await tenantFixture(),clockFile=path.join(f.directory,'clock.txt'),base='http://127.0.0.1:5298',ids=['default','b','c','d','e'];let server,stderr='';
- const clock=time=>writeFileSync(clockFile,'2026-11-05T'+time+':00+08:00'),put=(tenant,key,value)=>f.db.prepare('INSERT INTO settings(tenant_id,key,value) VALUES(?,?,?) ON CONFLICT(tenant_id,key) DO UPDATE SET value=excluded.value').run(tenant,key,JSON.stringify(value));
+ // Concurrent server reads must see either complete clock value. A truncate/
+ // write briefly exposes an empty file and makes the fixture use the real date,
+ // falsely expiring otherwise valid simulated task leases.
+ const clock=time=>{const temporary=clockFile+'.next';writeFileSync(temporary,'2026-11-05T'+time+':00+08:00');renameSync(temporary,clockFile);},put=(tenant,key,value)=>f.db.prepare('INSERT INTO settings(tenant_id,key,value) VALUES(?,?,?) ON CONFLICT(tenant_id,key) DO UPDATE SET value=excluded.value').run(tenant,key,JSON.stringify(value));
  const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
  async function request(body,{signal}={}){const r=await fetch(base+'/api/tick',{method:'POST',headers:{Authorization:'Bearer local-fairness-only','Content-Type':'application/json'},body:JSON.stringify(body),signal});const result=await r.json();assert.equal(r.status,200,JSON.stringify(result));return result;}
  try{
