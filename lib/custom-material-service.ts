@@ -15,7 +15,7 @@ export async function customMaterialSummaries(includeForecast=false){
 }
 export async function customMaterialRankingData(){
  const rows=await list("SELECT p.value AS plan,r.value AS records FROM settings p LEFT JOIN settings r ON r.key='customMaterialRows:'||substr(p.key,length('customMaterialPlan:')+1) WHERE p.key LIKE 'customMaterialPlan:%'");
- return rows.map(row=>{const p=JSON.parse(row.plan);return {plan:{id:p.id,name:p.name,type:p.type,year:p.year,lag:p.lag,declaredCount:p.declaredCount},rows:row.records?JSON.parse(row.records).rows:[]};});
+ return rows.map(row=>{const p=JSON.parse(row.plan);return {plan:{id:p.id,name:p.name,type:p.type,year:p.year,lag:p.lag,declaredCount:p.declaredCount,deletedAt:p.deletedAt},rows:row.records?JSON.parse(row.records).rows:[]};});
 }
 export async function refreshCustomMaterial(id:string){
  for(let attempt=0;attempt<4;attempt++){

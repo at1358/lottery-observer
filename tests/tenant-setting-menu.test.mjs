@@ -13,8 +13,9 @@ test('settings own menus and stored workspace, including runtime/result keys, ca
   assert.throws(()=>settingMenu('combinationPlan:quick',{db:f.db,tenantId:'default',value:{}}),e=>e.status===403);
  }finally{f.close();}
 });
-test('legacy route and operation counts remain exhaustive and generic settings allow exactly seven keys',()=>{
- assert.equal(Object.keys(GET_POLICY).length,14);assert.equal(Object.keys(POST_POLICY).length,57);assert.equal(Object.keys(OPERATION_POLICY).length,25);
+test('legacy and zodiac ranking routes remain exhaustive and generic settings allow exactly seven keys',()=>{
+ assert.equal(Object.keys(GET_POLICY).length,15);assert.equal(Object.keys(POST_POLICY).length,59);assert.equal(Object.keys(OPERATION_POLICY).length,25);
+ assert.equal(GET_POLICY['ranking/zodiacs'],'ranking.view');assert.equal(POST_POLICY['ranking/zodiacs/save'],'ranking.edit');assert.equal(POST_POLICY['ranking/zodiacs/delete'],'ranking.edit');assert.equal(settingMenu('rankingZodiacPlans'),'ranking');
  assert.deepEqual(Object.keys(SETTINGS_POLICY).sort(),['collectionSchedule','drawSchedule','customMaterialSchedule','rules','drawSource','historySource','overviewDisplay'].sort());
  for(const key of ['scheduler','drawScheduleState','customMaterialScheduleLease','combinationRuntime:a','wecomDelivery:a','probabilityForecastRuntime','tenantTickLease','tenantTickState'])assert.equal(SETTINGS_POLICY[key],undefined);
 });

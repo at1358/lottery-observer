@@ -1,16 +1,17 @@
 # 阶段2路由、权限点与负向测试矩阵
 
-由 `node scripts/generate-tenant-route-matrix.mjs` 从固定策略及实际路由校验生成。原有 14 GET、57 POST、25 operation 逐项列出；新增平台接口另列。
+由 `node scripts/generate-tenant-route-matrix.mjs` 从固定策略及实际路由校验生成。当前 15 GET、59 POST、25 operation 逐项列出（包括新增杀肖组合统计接口）；新增平台接口另列。
 
 所有业务行还要求服务端会话/受信机器令牌绑定的有效租户。全部对象和批量引用在业务执行前核验归属；负向测试同时校验10张业务表和用户表哈希不变。
 
 每个测试 ID 对应 `tests/tenant-http.integration.mjs` 中动态注册并实际执行的同名子测试。公共认证行测试错误口令、重复初始化或仅退出本人会话；服务 operation 行测试拥有全部业务权限的租户账号仍不能借维护入口执行。额外跨租户、机器任务和workspace测试覆盖可调用者的对象边界。
 
-## 14 GET
+## 15 GET
 
 | 路由 / operation | 权限点 / 身份 | 对应负向测试 |
 | --- | --- | --- |
 | `GET /api/state` | 请求菜单的 view；CSV 为 export；隐藏菜单拒绝 | `HTTP-GET-state` |
+| `GET /api/ranking/zodiacs` | ranking.view | `HTTP-GET-ranking/zodiacs` |
 | `GET /api/wecom` | wecom.view | `HTTP-GET-wecom` |
 | `GET /api/source-alerts` | alerts.view | `HTTP-GET-source-alerts` |
 | `GET /api/combinations` | 已存 workspace → combinations.view / quick.view | `HTTP-GET-combinations` |
@@ -25,7 +26,7 @@
 | `GET /api/backup` | 仅超级管理员身份；租户账号拒绝并审计 | `HTTP-GET-backup` |
 | `GET /api/snapshot` | materials.view | `HTTP-GET-snapshot` |
 
-## 57 POST
+## 59 POST
 
 | 路由 / operation | 权限点 / 身份 | 对应负向测试 |
 | --- | --- | --- |
@@ -39,6 +40,8 @@
 | `POST /api/number-reference/save` | reference.create / edit（按租户内已存年份） | `HTTP-POST-number-reference/save` |
 | `POST /api/sources/delete` | sources.delete | `HTTP-POST-sources/delete` |
 | `POST /api/ranking/selection` | ranking.edit | `HTTP-POST-ranking/selection` |
+| `POST /api/ranking/zodiacs/save` | ranking.edit | `HTTP-POST-ranking/zodiacs/save` |
+| `POST /api/ranking/zodiacs/delete` | ranking.edit | `HTTP-POST-ranking/zodiacs/delete` |
 | `POST /api/probability-forecasts/refresh` | forecast.run | `HTTP-POST-probability-forecasts/refresh` |
 | `POST /api/sources/schedule` | sources.edit | `HTTP-POST-sources/schedule` |
 | `POST /api/sources/crawl` | sources.run | `HTTP-POST-sources/crawl` |

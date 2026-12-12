@@ -1,6 +1,7 @@
 import {costLedgerState,saveCostSettings,saveCostEntry,voidCostEntry,refreshCostLedger} from '../../../lib/cost-ledger-service';
 import {deletePlan} from '../../../lib/plan-lifecycle';
 import {saveRankingSelection} from '../../../lib/ranking-selection-service';
+import {readZodiacRanking,saveZodiacRanking,deleteZodiacRanking} from '../../../lib/ranking-zodiac-service';
 import {refreshProbabilityForecasts} from '../../../lib/probability-forecast-service';
 import {getChatGPTUser} from '../../chatgpt-auth';
 import * as svc from '../../../lib/service';
@@ -29,6 +30,7 @@ async function handle(request:Request,context:any){
   }
   if(request.method==='GET'){
    if(path==='state')return Response.json(await svc.state(url.searchParams),{headers:{'Cache-Control':'no-store'}});
+   if(path==='ranking/zodiacs')return Response.json(await readZodiacRanking(url.searchParams),{headers:{'Cache-Control':'no-store'}});
    if(path==='wecom')return Response.json(await pushState(),{headers:{'Cache-Control':'no-store'}});
    if(path==='source-alerts')return Response.json(await readSourceAlerts(),{headers:{'Cache-Control':'no-store'}});
    if(path==='combinations')return Response.json(await combinationState(url.searchParams.get('plan')||undefined,url.searchParams.get('issue')||undefined),{headers:{'Cache-Control':'no-store'}});
@@ -61,6 +63,8 @@ async function handle(request:Request,context:any){
    case 'account/password':result=await account.changePassword(body);break;
    case 'sources/delete':result=await manage.deleteSources(body);break;
    case 'ranking/selection':result=await saveRankingSelection(body);break;
+   case 'ranking/zodiacs/save':result=await saveZodiacRanking(body);break;
+   case 'ranking/zodiacs/delete':result=await deleteZodiacRanking(body);break;
    case 'probability-forecasts/refresh':result=await refreshProbabilityForecasts(true);break;
    case 'sources/schedule':result=await svc.saveSourceSchedules(body);break;
    case 'sources/crawl':result=await svc.crawlBatchSource(body);break;

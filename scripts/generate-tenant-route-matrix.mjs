@@ -25,10 +25,10 @@ const dynamic={
 };
 const point=value=>dynamic[value]||value;
 const lines=['# 阶段2路由、权限点与负向测试矩阵','',
- '由 `node scripts/generate-tenant-route-matrix.mjs` 从固定策略及实际路由校验生成。原有 14 GET、57 POST、25 operation 逐项列出；新增平台接口另列。',
+ `由 \`node scripts/generate-tenant-route-matrix.mjs\` 从固定策略及实际路由校验生成。当前 ${Object.keys(GET_POLICY).length} GET、${Object.keys(POST_POLICY).length} POST、${Object.keys(OPERATION_POLICY).length} operation 逐项列出（包括新增杀肖组合统计接口）；新增平台接口另列。`,
  '','所有业务行还要求服务端会话/受信机器令牌绑定的有效租户。全部对象和批量引用在业务执行前核验归属；负向测试同时校验10张业务表和用户表哈希不变。',
  '','每个测试 ID 对应 `tests/tenant-http.integration.mjs` 中动态注册并实际执行的同名子测试。公共认证行测试错误口令、重复初始化或仅退出本人会话；服务 operation 行测试拥有全部业务权限的租户账号仍不能借维护入口执行。额外跨租户、机器任务和workspace测试覆盖可调用者的对象边界。',''];
-for(const [title,method,policies,prefix] of [['14 GET','GET',GET_POLICY,'HTTP-GET-'],['57 POST','POST',POST_POLICY,'HTTP-POST-'],['25 service operation','POST /api/service',OPERATION_POLICY,'HTTP-OP-']]){
+for(const [title,method,policies,prefix] of [[`${Object.keys(GET_POLICY).length} GET`,'GET',GET_POLICY,'HTTP-GET-'],[`${Object.keys(POST_POLICY).length} POST`,'POST',POST_POLICY,'HTTP-POST-'],[`${Object.keys(OPERATION_POLICY).length} service operation`,'POST /api/service',OPERATION_POLICY,'HTTP-OP-']]){
  lines.push('## '+title,'','| 路由 / operation | 权限点 / 身份 | 对应负向测试 |','| --- | --- | --- |');
  for(const [name,policy] of Object.entries(policies))lines.push('| `'+(prefix==='HTTP-OP-'?name:method+' /api/'+name)+'` | '+(prefix==='HTTP-OP-'?'明确单租户机器上下文或超级管理员，且 ':'')+point(policy)+' | `'+prefix+name+'` |');
  lines.push('');
@@ -53,4 +53,4 @@ lines.push('','## 组合负向与正向验证','',
  '','## 阶段边界','',
  '`GET /api/backup` 在升级库上只允许超级管理员进入，随后返回501，拒绝旧明文导出；加密产品备份已在阶段5接入五个独立平台接口，详见TENANCY-STAGE5.md。未升级的旧单租户运行时保持原接口。阶段4界面已审阅，阶段5待审，阶段6最终升级验收尚未完成，生产就绪标记仍不得开启。','');
 writeFileSync(new URL('../deploy/TENANCY-STAGE2-ROUTES.md',import.meta.url),lines.join('\n'));
-console.log('PASS route inventory: 14 GET, 57 POST, 25 operations, '+Object.keys(PLATFORM_POLICY).length+' additional platform endpoints');
+console.log(`PASS route inventory: ${Object.keys(GET_POLICY).length} GET, ${Object.keys(POST_POLICY).length} POST, ${Object.keys(OPERATION_POLICY).length} operations, ${Object.keys(PLATFORM_POLICY).length} additional platform endpoints`);
