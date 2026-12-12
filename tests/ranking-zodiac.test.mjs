@@ -24,6 +24,42 @@ test('historical bottom N exactly matches the existing ranking at each prior cut
  }
  assert.ok(new Set(chosen).size>1);assert.deepEqual(row(result,2).selected.map(s=>s.id),['D','A']);assert.deepEqual(row(result,3).selected.map(s=>s.id),['B','D']);assert.deepEqual(input,before);
 });
+
+test('top N follows the leading rows of the same prior-period ranking for arbitrary counts',()=>{
+ const input=fixture(),before=structuredClone(input);
+ for(const count of [1,2,3,4]){
+  const result=buildZodiacRankingHistory({...input,plan:{...plan,count,position:'top'}}),chosen=[];
+  for(let n=2;n<=6;n++){
+   const oracle=buildRankingSummary({...input,year,draws:input.draws.filter(d=>+d.issue<n),materials:input.materials.map(m=>({...m,rows:m.rows.filter(r=>+r.issue<n)}))});
+   const expected=oracle.groups.find(g=>g.id==='zodiacs').rows.slice(0,count).map(r=>r.id);
+   assert.deepEqual(row(result,n).selected.map(s=>s.id),expected);assert.deepEqual(row(result,n).selected.map(s=>s.rank),Array.from({length:count},(_,i)=>i+1));chosen.push(expected.join(','));
+  }
+  if(count<4)assert.ok(new Set(chosen).size>1);
+ }
+ assert.deepEqual(input,before);
+ const top=buildZodiacRankingHistory({...input,plan:{...plan,position:'top'}}),bottom=buildZodiacRankingHistory(input);
+ assert.deepEqual(row(top,2).selected.map(s=>s.id),['B','C']);assert.notDeepEqual(row(top,2).selected,row(bottom,2).selected);
+});
+
+test('legacy omitted position remains bottom and top selection never sees target or future verdicts',()=>{
+ const input=fixture(),legacy=buildZodiacRankingHistory(input);
+ assert.deepEqual(legacy,buildZodiacRankingHistory({...input,plan:{...plan,position:'bottom'}}));
+ const topInput={...input,plan:{...plan,position:'top'}},top=buildZodiacRankingHistory(topInput),changed=structuredClone(topInput);
+ for(const d of changed.draws)if(+d.issue>=3)d.zodiac='猪';
+ for(const material of changed.materials)for(const record of material.rows)if(+record.issue>=3)record.status='loss';
+ const corrected=buildZodiacRankingHistory(changed);
+ assert.deepEqual(row(top,3).selected,row(corrected,3).selected);assert.deepEqual(row(top,2),row(corrected,2));
+});
+
+test('top excludes removed columns and incomplete selected rows stay outside accuracy denominator',()=>{
+ const input=fixture();input.plan={...plan,position:'top'};
+ const excluded=buildZodiacRankingHistory({...input,selection:{excluded:{zodiacs:['custom:B']}}});
+ assert.equal(excluded.columnCount,3);assert.ok(excluded.rows.every(r=>r.selected.every(s=>s.id!=='B')));
+ input.materials.find(m=>m.plan.id==='B').rows=input.materials.find(m=>m.plan.id==='B').rows.filter(r=>+r.issue!==2);
+ const missing=buildZodiacRankingHistory(input);assert.equal(row(missing,2).status,'review');assert.match(row(missing,2).reason,/本期杀肖资料缺失/);
+ assert.equal(missing.stats.settled,4);assert.equal(missing.stats.rate,missing.stats.win/4*100);
+ const tooMany=buildZodiacRankingHistory({...input,plan:{...input.plan,count:12}});assert.equal(tooMany.stats.settled,0);
+});
 test('target and future draw corrections cannot change the columns selected for that target',()=>{
  const input=fixture(),original=buildZodiacRankingHistory(input),changed=structuredClone(input);changed.draws[2]=draw(3,'蛇');changed.draws[3]=draw(4,'狗');changed.draws[4]=draw(5,'猪');
  for(const material of changed.materials)for(const record of material.rows)if(+record.issue>=3)record.status='loss';
@@ -65,4 +101,6 @@ test('missing draw or zodiac stays unverified and a partial/conflicting number m
 test('configuration rejects invalid counts and years',()=>{
  for(const count of [0,13,2.5,'abc'])assert.throws(()=>validateZodiacRankingPlan({...plan,count}),/1–12/);
  assert.throws(()=>validateZodiacRankingPlan({...plan,year:'abc'}),/年份/);assert.throws(()=>validateZodiacRankingPlan({...plan,name:'x'.repeat(61)}),/名称/);
+ for(const position of ['',null,'head','TOP',1])assert.throws(()=>validateZodiacRankingPlan({...plan,position}),/选取位置/);
+ assert.equal(validateZodiacRankingPlan(plan).position,'bottom');assert.equal(validateZodiacRankingPlan({...plan,position:'top',name:''}).name,'头部2栏 · 杀肖统计');
 });
