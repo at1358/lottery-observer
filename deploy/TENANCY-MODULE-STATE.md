@@ -4,9 +4,9 @@
 
 | 文件:行 | 名称 | 隔离/安全依据 |
 | --- | --- | --- |
-| deploy/rehearse-release-nginx.mjs:18 | template | 构建/检查/离线工具的进程内常量或运行状态，不承载生产租户请求 |
 | deploy/migrate-linux-tenancy.mjs:7 | flags | 构建/检查/离线工具的进程内常量或运行状态，不承载生产租户请求 |
 | deploy/rehearse-full-activation.mjs:5 | db | 构建/检查/离线工具的进程内常量或运行状态，不承载生产租户请求 |
+| deploy/rehearse-release-nginx.mjs:18 | template | 构建/检查/离线工具的进程内常量或运行状态，不承载生产租户请求 |
 | deploy/rehearse-tenancy.mjs:27 | running | 构建/检查/离线工具的进程内常量或运行状态，不承载生产租户请求 |
 | deploy/restore-legacy-snapshot.mjs:5 | input | 构建/检查/离线工具的进程内常量或运行状态，不承载生产租户请求 |
 | deploy/restore-legacy-snapshot.mjs:5 | db | 构建/检查/离线工具的进程内常量或运行状态，不承载生产租户请求 |
@@ -51,7 +51,7 @@
 | scripts/pnpm-install.mjs:21 | STORE_STATES | 构建/检查/离线工具的进程内常量或运行状态，不承载生产租户请求 |
 | scripts/pnpm-install.mjs:25 | OPERATIONAL_FAILURE_CODES | 构建/检查/离线工具的进程内常量或运行状态，不承载生产租户请求 |
 | scripts/test-linux-tenancy-stage1.mjs:13 | errors | 构建/检查/离线工具的进程内常量或运行状态，不承载生产租户请求 |
-| scripts/test-linux-tenancy-stage2.mjs:13 | childExit | 函数定义，Map/Set/Promise在每次调用内创建；没有共享结果缓存 |
+| scripts/test-linux-tenancy-stage2.mjs:14 | childExit | 函数定义，Map/Set/Promise在每次调用内创建；没有共享结果缓存 |
 | scripts/vite/sites-vite-plugin.ts:12 | localHosts | 构建/检查/离线工具的进程内常量或运行状态，不承载生产租户请求 |
 | scripts/vite/sites-vite-plugin.ts:13 | localAddresses | 构建/检查/离线工具的进程内常量或运行状态，不承载生产租户请求 |
 | scripts/vite/sites-vite-plugin.ts:14 | authPaths | 构建/检查/离线工具的进程内常量或运行状态，不承载生产租户请求 |
@@ -172,6 +172,12 @@
 | tests/ranking-summary-workflow.mjs:15 | row | 函数定义，Map/Set/Promise在每次调用内创建；没有共享结果缓存 |
 | tests/ranking-summary-workflow.mjs:38 | preferences | 仅隔离测试进程的夹具/会话/模拟记录，不被生产构建导入 |
 | tests/ranking-summary-workflow.mjs:40 | simultaneous | 仅隔离测试进程的夹具/会话/模拟记录，不被生产构建导入 |
+| tests/ranking-zodiac-legacy-workflow.mjs:7 | cookie | 仅隔离测试进程的夹具/会话/模拟记录，不被生产构建导入 |
+| tests/ranking-zodiac.integration.mjs:11 | f | 仅隔离测试进程的夹具/会话/模拟记录，不被生产构建导入 |
+| tests/ranking-zodiac.integration.mjs:11 | server | 仅隔离测试进程的夹具/会话/模拟记录，不被生产构建导入 |
+| tests/ranking-zodiac.integration.mjs:11 | stderr | 仅隔离测试进程的夹具/会话/模拟记录，不被生产构建导入 |
+| tests/ranking-zodiac.integration.mjs:11 | planA | 仅隔离测试进程的夹具/会话/模拟记录，不被生产构建导入 |
+| tests/ranking-zodiac.integration.mjs:11 | planB | 仅隔离测试进程的夹具/会话/模拟记录，不被生产构建导入 |
 | tests/read-only-get-workflow.mjs:10 | cookie | 仅隔离测试进程的夹具/会话/模拟记录，不被生产构建导入 |
 | tests/recheck-push-workflow.mjs:6 | cookie | 仅隔离测试进程的夹具/会话/模拟记录，不被生产构建导入 |
 | tests/recheck-push-workflow.mjs:13 | state | 仅隔离测试进程的夹具/会话/模拟记录，不被生产构建导入 |

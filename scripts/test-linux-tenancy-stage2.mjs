@@ -6,6 +6,7 @@ import path from 'node:path';
 import {pathToFileURL} from 'node:url';
 const groups={
  legacy:['management','reference','encrypted-source','combination','latest-verification','recheck-push','relocation-history','entry-results','redirect-source','kingdom-zodiacs','failure-push','custom-material','custom-combination','hourly-recovery','custom-material-schedule','simulation','combination-repair','manual-numbers-entry','custom-base','bulk-source-schedule','tail-fallback','history-scope-display','published-document','source-alerts','source-alert-schedule','combination-predraw-push','hostname-form','client-document','first-complete','ranking-summary','manual-zodiacs','trash-purge','source-transport','mobile-routes','source-latest-loss','quick-combination','checked-lines','cost-ledger'],
+ zodiac:['management','ranking-summary','ranking-zodiac-legacy'],
  collector:['management','source-crawl-batch','collector-recovery'],
  probability:['management','probability-forecast'],sessions:['management','app-session'],readonly:['management','read-only-get'],
 };
