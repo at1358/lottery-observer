@@ -26,7 +26,7 @@ function nextCalculation(plan:any,at=Date.now()){return plan.calculation.mode===
 function tomorrow(plan:any){const day=beijingDate(Date.now()+86400000);return new Date(day+'T'+(plan.calculation.mode==='daily'?plan.calculation.time:'00:00')+':00+08:00').toISOString();}
 const sourceIds=(p:any)=>collectedSourceIds(p) as string[];
 const customIds=(p:any)=>[...new Set<string>([...(p.baseMode==='custom'?[p.baseCustomMaterialId]:[]),...p.steps.filter((s:any)=>s.type==='custom').map((s:any)=>s.materialId)])];
-const algorithm=(p:any)=>({year:p.year,baseMode:p.baseMode||(p.baseNumbers.length?'manual':'all'),baseSourceId:p.baseSourceId||'',...(p.baseMode==='custom'?{baseCustomMaterialId:p.baseCustomMaterialId||''}:{}),baseNumbers:p.baseNumbers,steps:p.steps,...p.baseSelection?{baseSelection:p.baseSelection}:{}});
+const algorithm=(p:any)=>({year:p.year,baseMode:p.baseMode||(p.baseNumbers.length?'manual':'all'),baseSourceId:p.baseSourceId||'',...(p.baseMode==='custom'?{baseCustomMaterialId:p.baseCustomMaterialId||''}:{}),baseNumbers:p.baseNumbers,steps:p.steps,...p.baseSelection?{baseSelection:p.baseSelection}:{},...(p.algorithm==='score15'?{algorithm:'score15',scoring:p.scoring}:{})});
 async function combinationAlgorithm(plan:any){const ids=customIds(plan);if(!ids.length)return algorithm(plan);const values=await customMaterialSummaries();return {...algorithm(plan),customRules:ids.sort().map(id=>{const p=values.find(p=>p.id===id);return {id,ruleKey:p?materialRuleKey(p):null};})};}
 export async function saveCombination(input:any,canManagePush:boolean){
  const value=validateCombination(input),id=input.id||crypto.randomUUID(),old=input.id?await findPlan(input.id):null;
@@ -100,13 +100,15 @@ async function refreshSources(plan:any,ids=sourceIds(plan),requiredIssue?:string
  }
  return results;
 }
-async function storedCalculation(plan:any,period:any){
+async function storedCalculation(plan:any,period:any,unavailable:string[]=[]){
  const sources=await list('SELECT id,name,year,kind,deleted_batch FROM sources WHERE deleted_batch IS NULL');
  const ids=sourceIds(plan),predictions=ids.length?await list(`SELECT * FROM predictions WHERE year=? AND issue=? AND deleted_batch IS NULL AND source_id IN (${ids.map(()=>'?').join(',')})`,period.year,period.issue,...ids):[];
  const failures=await list("SELECT source_id,year,issue FROM collection_periods WHERE year=? AND issue=? AND status='failed' AND deleted_batch IS NULL",period.year,period.issue);
+ for(const source_id of unavailable)if(!failures.some(f=>f.source_id===source_id))failures.push({source_id,year:period.year,issue:period.issue});
  const reference=await setting('numberReference:'+plan.year,null),rules=await setting('rules'),effective=rulesWithReference(rules.years?.[plan.year]||{},reference);
  const [draw]=await list('SELECT number,zodiac FROM draws WHERE year=? AND issue=?',period.year,period.issue),custom=await customCombinationData(customIds(plan),plan.year),computed=computeCombination(plan,{...period,predictions,sources,rules:effective,failures,customMaterials:custom.materials,customRecords:custom.records,draw});
- return {...computed,historical:predictions.some(p=>p.historical)||custom.records.some(r=>r.issue===period.issue&&r.historical)};
+ const historical=plan.algorithm==='score15'?computed.trace.some((t:{status:string;predictionId?:string|null;customMaterialId?:string|null;customRecordKey?:string|null})=>t.status==='complete'&&(t.predictionId&&predictions.some(p=>p.id===t.predictionId&&p.historical)||t.customMaterialId&&custom.records.some(r=>r.recordKey===t.customRecordKey&&r.historical))):predictions.some(p=>p.historical)||custom.records.some(r=>r.issue===period.issue&&r.historical);
+ return {...computed,historical};
 }
 async function recoveryState(plan:any,result:any,persist:boolean){
  if(!persist)return result;
@@ -117,18 +119,24 @@ async function recoveryState(plan:any,result:any,persist:boolean){
 async function execute(plan:any,input:any={},persist=true,refresh=true){
  for(const id of customIds(plan))await refreshCustomMaterial(id);
  const selectionPlan=input.automatic&&plan.workspace==='quick'?{...plan,targetMode:'latest'}:plan;
+ const scoreAvailable=plan.algorithm==='score15'&&plan.scoring?.missingPolicy==='available',previousRuntime=scoreAvailable?await setting(runtimeKey(plan.id)):null;
+ let unavailable:string[]=[];
  let period:any,before:any=null;
- try{period=await target(selectionPlan,input);if(input.automatic&&plan.targetMode==='common'){const current=await todayPeriod(plan);if(current.issue&&!current.drawn&&(!period.date||period.date<current.date||Number(period.issue)<Number(current.issue)))period=current;}before=await storedCalculation(plan,period);}catch(e:any){if(e.code!=='NO_PERIOD')throw e;}
+ try{period=await target(selectionPlan,input);if(input.automatic&&plan.targetMode==='common'){const current=await todayPeriod(plan);if(current.issue&&!current.drawn&&(!period.date||period.date<current.date||Number(period.issue)<Number(current.issue)))period=current;}if(plan.calculation.refreshSources!==false&&previousRuntime?.scoreRefreshFailures?.date===beijingDate()&&previousRuntime.scoreRefreshFailures.issue===period.issue)unavailable=previousRuntime.scoreRefreshFailures.sourceIds||[];before=await storedCalculation(plan,period,unavailable);}catch(e:any){if(e.code!=='NO_PERIOD')throw e;}
  const onlyMissing=input.onlyMissing||plan.calculation.refreshSources===false;
  const missing=before&&(!input.automatic||period?.date===beijingDate()&&!period?.drawn)?[...new Set<string>(before.trace.filter((t:any)=>t.error&&t.sourceId).map((t:any)=>t.sourceId))]:sourceIds(plan);
- const collection=refresh?await refreshSources(plan,onlyMissing?missing:sourceIds(plan),period?.issue||undefined,!!input.automatic):[];
+ const collection=refresh?await refreshSources(plan,onlyMissing?(scoreAvailable&&plan.calculation.refreshSources===false?[]:missing):sourceIds(plan),period?.issue||undefined,!!input.automatic):[];
  try{if(!period||!onlyMissing)period=await target(selectionPlan,input);}catch(e:any){if(e.code!=='NO_PERIOD')throw e;return recoveryState(plan,await saveFailure(plan,[e.message],collection,persist),persist);}
  if(input.automatic&&plan.targetMode==='common'){const current=await todayPeriod(plan);if(current.issue&&!current.drawn&&(!period.date||period.date<current.date||Number(period.issue)<Number(current.issue)))period=current;}
- const computed=await storedCalculation(plan,period);
+ if(before&&period.issue!==before.issue)unavailable=[];
+ const unavailableSet=new Set(unavailable);for(const item of collection){if(item.status==='error')unavailableSet.add(item.sourceId);else unavailableSet.delete(item.sourceId);}
+ const computed=await storedCalculation(plan,period,scoreAvailable?[...unavailableSet]:[]);
+ if(persist&&scoreAvailable)await updateRuntime(plan.id,{scoreRefreshFailures:{date:beijingDate(),issue:period.issue,sourceIds:[...unavailableSet]}});
  if(input.automatic&&(period.date!==beijingDate()||period.drawn)){computed.status='blocked';computed.numbers=[];computed.total=null;computed.errors.push('尚无当天待开奖期数的完整资料，不使用已开奖或旧期资料代替');}
  // A failed live refresh cannot silently publish a stale snapshot as latest.
  const collectionErrors=collection.filter(r=>r.status==='error').map(r=>r.name+'：采集最新资料失败（'+r.error+'）');
- if(collectionErrors.length){computed.errors.push(...collectionErrors);computed.status='blocked';computed.numbers=[];computed.total=null;}
+ if(collectionErrors.length){if(scoreAvailable)computed.warnings=[...(computed.warnings||[]),...collectionErrors];else{computed.errors.push(...collectionErrors);computed.status='blocked';computed.numbers=[];computed.total=null;}}
+ if(computed.algorithm==='score15'&&computed.status!=='complete')computed.scoreDetails=computed.scoreDetails.map((row:{number:number;score:number;supportCount:number;opposeCount:number;selected:boolean})=>({...row,selected:false}));
  return recoveryState(plan,await saveResult(plan,period,computed,collection,persist),persist);
 }
 export async function calculateCombination(input:any){const plan=await findPlan(input.id);return {result:await execute(plan,input)};}
@@ -159,7 +167,7 @@ export async function combinationState(selectedId?:string,selectedIssue?:string)
  const included=new Set(report?.periods.map((r:any)=>r.issue)||[]),closed=report?.historyScope.active?new Set((await list('SELECT issue FROM draws WHERE year=?',selected.year)).map(r=>r.issue)):new Set(),outside=(r:any)=>!!report?.historyScope.active&&!included.has(r?.issue)&&(r?.historical||r?.drawn||closed.has(r?.issue));
  const visibleCurrent=outside(currentResult)?report?.periods[0]||null:currentResult;
  const periodResult=selectedIssue?report?.periods.find((r:any)=>r.issue===String(Number(selectedIssue)).padStart(3,'0'))||null:null;
- const compactReport=report?{...report,periods:report.periods.map((r:any)=>({id:r.id,year:r.year,issue:r.issue,status:r.status,total:r.total,numbers:r.numbers,createdAt:r.createdAt,backtest:r.backtest,historical:r.historical,settlement:r.settlement,snapshotCount:r.snapshotCount,errors:r.errors}))}:null;
+ const compactReport=report?{...report,periods:report.periods.map((r:any)=>({id:r.id,year:r.year,issue:r.issue,status:r.status,total:r.total,numbers:r.numbers,createdAt:r.createdAt,backtest:r.backtest,historical:r.historical,settlement:r.settlement,snapshotCount:r.snapshotCount,errors:r.errors,...(r.algorithm==='score15'?{algorithm:r.algorithm,scoringSummary:r.scoringSummary,warnings:r.warnings}:{})}))}:null;
  const decorated=[];for(const plan of values){const runtime=runtimes.get(plan.id)||{},last=runtime.lastResultId?await setting(runtime.lastResultId,null):null;decorated.push({...plan,runtime,lastResult:last?{id:last.id,issue:last.issue,year:last.year,status:last.status,total:last.total,numbers:last.numbers,createdAt:last.createdAt,errors:last.errors}:null});}
  return {report:compactReport,periodResult,currentResult:visibleCurrent,plans:decorated,sources,customMaterials:await customMaterialSummaries(),profiles,results:resultRows.map(r=>JSON.parse(r.value)).filter(r=>r.algorithmHash===activeHash&&!outside(r)),robotConfigured:!!(await setting('wecomPush')).webhook,expectedPeriods:Object.values(await setting('expectedDrawPeriods')).filter((p:any)=>p.date>=beijingDate()).slice(-10)};
 }
@@ -171,12 +179,12 @@ async function resultToSend(plan:any,selectedId?:string,manual=false){
  if(result.planId!==plan.id)refuse('BAD_SELECTION','所选结果不属于当前组合');
  if(result.algorithmHash!==await hash(await combinationAlgorithm(plan)))refuse('OUTDATED_ALGORITHM','组合或自建资料规则已修改，请重新计算后推送');
  const custom=await customCombinationData(customIds(plan),result.year);
- for(const item of result.trace.filter((t:any)=>t.customMaterialId)){const row=custom.records.find(r=>r.materialId===item.customMaterialId&&r.issue===result.issue);if(!row?.parsed.valid||row.recordKey!==item.customRecordKey)refuse('INPUT_FAILED',item.label+'：自建资料缺失或依据已变化，请重新计算');}
+ for(const item of result.trace.filter((t:any)=>t.customMaterialId&&!(result.algorithm==='score15'&&['skipped','deduplicated'].includes(t.status)))){const row=custom.records.find(r=>r.materialId===item.customMaterialId&&r.issue===result.issue);if(!row?.parsed.valid||row.recordKey!==item.customRecordKey)refuse('INPUT_FAILED',item.label+'：自建资料缺失或依据已变化，请重新计算');}
  if(result.status!=='complete'){
   if(!manual&&result.periodDate!==beijingDate())refuse('NOT_TODAY','尚无当天的完整计算记录');
   return {...result,notificationHistory:!!result.drawn||result.periodDate!==beijingDate()};
  }
- for(const item of result.trace.filter((t:any)=>t.predictionId)){
+ for(const item of result.trace.filter((t:any)=>t.predictionId&&!(result.algorithm==='score15'&&['skipped','deduplicated'].includes(t.status)))){
   const [p]=await list('SELECT p.id FROM predictions p JOIN sources s ON s.id=p.source_id WHERE p.id=? AND p.deleted_batch IS NULL AND s.deleted_batch IS NULL',item.predictionId);
   const [failure]=await list("SELECT id FROM collection_periods WHERE source_id=? AND year=? AND issue=? AND status='failed' AND deleted_batch IS NULL",item.sourceId,result.year,result.issue);
   if(!p||failure)refuse('INPUT_FAILED',item.label+'：本期资料已删除或被记录为采集失败，未生成可推送的完整结果');
