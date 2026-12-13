@@ -8,6 +8,7 @@ const groups={
  legacy:['management','reference','encrypted-source','combination','latest-verification','recheck-push','relocation-history','entry-results','redirect-source','kingdom-zodiacs','failure-push','custom-material','custom-combination','hourly-recovery','custom-material-schedule','simulation','combination-repair','manual-numbers-entry','custom-base','bulk-source-schedule','tail-fallback','history-scope-display','published-document','source-alerts','source-alert-schedule','combination-predraw-push','hostname-form','client-document','first-complete','ranking-summary','manual-zodiacs','trash-purge','source-transport','mobile-routes','source-latest-loss','quick-combination','checked-lines','cost-ledger'],
  collector:['management','source-crawl-batch','collector-recovery'],
  probability:['management','probability-forecast'],sessions:['management','app-session'],readonly:['management','read-only-get'],
+ score15:['management','combination-score'],
 };
 const selected=process.argv.slice(2);if(selected.some(name=>!Object.hasOwn(groups,name)))throw Error('Unknown local regression group');
 const childExit=child=>new Promise((resolve,reject)=>{child.once('error',reject);child.once('exit',(code,signal)=>code===0?resolve():reject(Error('Local QA process failed: '+(signal||code))));});
