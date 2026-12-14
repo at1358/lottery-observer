@@ -68,6 +68,17 @@ test('retained public documents tolerate a changed printed domain only with the 
  await assert.rejects(resolveNavigationSource(numeric,options,blocked,async url=>({url,text:clientScript(body('009999.com【绝杀一尾】'))})),/未通过核验/);
 });
 
+test('retained public column recovers its empty-domain list-title without relaxing identity checks',async()=>{
+ const identity='广西汇《稳赚15码》4901077.com',url='https://h3.wanpz.com/script/490107/dynamic_500069_1.js',raw='349期:稳赚15码【07 10 11 12 19 20 22 26 27 31 34 39 40 42 48】';
+ const s={url:'http://490107.com/',content_url:url,entry_mode:'redirect',name:'490107.com稳赚15码'};
+ const o={identity,name:s.name,kind:'15码',selector:'#yxym',sample:raw,autoRelocate:true};
+ const html=author=>'<section id="yxym"><div class="list-title">'+author+'《稳赚15码》<span class="dauyuming"></span><span class="dityuming"></span>.com</div><p>'+raw+'</p></section>';
+ const script=author=>clientScript(html(author)).replaceAll('G_dynamic_2031909_1','G_dynamic_500069_1'),blocked=async()=>{throw Object.assign(Error('入口受限'),{code:'ENTRY_REDIRECT_UNSUPPORTED'});};
+ const result=await resolveNavigationSource(s,o,blocked,async()=>({url,text:script('广西汇')}));
+ assert.equal(result.entryFallback,true);assert.equal(result.identity,'广西汇《稳赚15码》');assert.match(result.text,/349期/);
+ await assert.rejects(resolveNavigationSource(s,o,blocked,async()=>({url,text:script('其他作者')})),/未通过核验/);
+});
+
 test('an unsupported published redirect can use the retained verified public document without fetching its target',async()=>{
  const s={url:'http://901.com/',name:clientName,entry_mode:'redirect',content_url:clientUrl},o={kind:'24码',name:clientName,sample:clientRaw,identity:clientName};
  const entryCalls=[],documentCalls=[];

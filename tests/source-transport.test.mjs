@@ -22,3 +22,9 @@ test('verification HTML is identified before a public widget is treated as malfo
  }
  for(const html of ['<h2>安全验证说明</h2><p>340期资料【01 02】</p>','<title>Security</title>ordinary article','ab00ef1223'])assert.equal(sourceVerificationError(html),null);
 });
+
+test('slider-captcha template is a nonretryable verification page, not a broken column',()=>{
+ const html='<title>请完成安全验证</title><script src="/slider-captcha:static/slider-captcha.js"></script><div id="captcha"></div><script>sliderCaptcha({id:"captcha"})</script>';
+ const error=sourceVerificationError(html);assert.equal(error.code,'ENTRY_HUMAN_VERIFICATION');assert.equal(transientSourceError(error),false);
+ for(const text of [html.replace('slider-captcha:static/slider-captcha.js','ordinary.js'),'<title>请完成安全验证</title><p>349期:资料说明</p>','<h2>安全验证教程</h2><script>sliderCaptcha({})</script>'])assert.equal(sourceVerificationError(text),null);
+});

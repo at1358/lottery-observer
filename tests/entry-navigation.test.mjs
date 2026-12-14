@@ -74,6 +74,28 @@ test('a temporary entry fetch failure retries once without changing URL or excee
  calls=0;await assert.rejects(discoverEntry('https://site.example/',options,async()=>{calls++;throw Error('fetch failed');},{maxRequests:1}),/已检查 1 个页面/);assert.equal(calls,1);
 });
 
+test('a failed assigned temporary line is rediscovered once from the public entry',async()=>{
+ let entrances=0;const calls=[];
+ const result=await discoverEntry('https://entry.example/',options,async url=>{
+  calls.push(url);
+  if(url==='https://entry.example/')return {url,text:'<a href="https://'+(++entrances===1?'expired':'fresh')+'.example/">线路入口</a>'};
+  if(url==='https://expired.example/')throw Object.assign(Error('fetch failed'),{cause:{code:'ETIMEDOUT'}});
+  assert.equal(url,'https://fresh.example/');return {url,text:content};
+ });
+ assert.equal(result.url,'https://fresh.example/');assert.equal(entrances,2);assert.equal(calls.filter(url=>url==='https://expired.example/').length,2);
+ assert.match(result.navigation[0].label,/重新识别/);
+});
+
+test('public line rediscovery remains bounded and never retries unsafe or challenge responses',async()=>{
+ let calls=0,entrances=0;
+ await assert.rejects(discoverEntry('https://entry.example/',options,async url=>{calls++;if(url==='https://entry.example/'){entrances++;return {url,text:'<a href="https://expired.example/">线路入口</a>'};}throw Error('fetch failed');}),/未找到/);
+ assert.equal(entrances,2);assert.equal(calls,6);
+ calls=0;await assert.rejects(discoverEntry('https://entry.example/',options,async url=>{calls++;if(url==='https://entry.example/')return {url,text:'<a href="https://expired.example/">线路入口</a>'};throw Error('fetch failed');},{maxRequests:3}),/已检查 3 个页面/);assert.equal(calls,3);
+ for(const code of ['UNSAFE_SOURCE_URL','ENTRY_HUMAN_VERIFICATION']){
+  entrances=0;await assert.rejects(discoverEntry('https://entry.example/',options,async url=>{if(url==='https://entry.example/'){entrances++;return {url,text:'<a href="https://blocked.example/">线路入口</a>'};}throw Object.assign(Error('blocked'),{code});}),/blocked/);assert.equal(entrances,1);
+ }
+});
+
 test('008111 literal base64 pipe-domain dispatcher is decoded without evaluating its script',async()=>{
  const dispatcher=String.raw`var jumpcdn=1;function gotourl(){var bajm1=atob('${btoa('window.location.href=')}');var bajm2=atob('${btoa('https://tail|example/')}');bajm2=bajm2.replace(/\|/g,'.');var bajm3=bajm1+'"'+bajm2+'";';eval(bajm3);};gotourl();`;
  assert.equal(navigationLinks('<script>'+dispatcher+'</script>','https://dispatch.example/api.2.JS','绝杀一尾')[0].url,'https://tail.example/');
