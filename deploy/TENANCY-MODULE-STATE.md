@@ -4,6 +4,7 @@
 
 | 文件:行 | 名称 | 隔离/安全依据 |
 | --- | --- | --- |
+| tests/combination-score-workflow.mjs:5 | cookie | 仅隔离测试进程的夹具/会话/模拟记录，不被生产构建导入 |
 | deploy/migrate-linux-tenancy.mjs:7 | flags | 构建/检查/离线工具的进程内常量或运行状态，不承载生产租户请求 |
 | deploy/rehearse-full-activation.mjs:5 | db | 构建/检查/离线工具的进程内常量或运行状态，不承载生产租户请求 |
 | deploy/rehearse-release-nginx.mjs:18 | template | 构建/检查/离线工具的进程内常量或运行状态，不承载生产租户请求 |

@@ -9,6 +9,7 @@ const groups={
  zodiac:['management','ranking-summary','ranking-zodiac-legacy'],
  collector:['management','source-crawl-batch','collector-recovery'],
  probability:['management','probability-forecast'],sessions:['management','app-session'],readonly:['management','read-only-get'],
+ score15:['management','combination-score'],
 };
 const selected=process.argv.slice(2);if(selected.some(name=>!Object.hasOwn(groups,name)))throw Error('Unknown local regression group');
 const childExit=child=>new Promise((resolve,reject)=>{child.once('error',reject);child.once('exit',(code,signal)=>code===0?resolve():reject(Error('Local QA process failed: '+(signal||code))));});
