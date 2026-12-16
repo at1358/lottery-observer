@@ -4,7 +4,6 @@
 
 | 文件:行 | 名称 | 隔离/安全依据 |
 | --- | --- | --- |
-| tests/combination-score-workflow.mjs:5 | cookie | 仅隔离测试进程的夹具/会话/模拟记录，不被生产构建导入 |
 | deploy/migrate-linux-tenancy.mjs:7 | flags | 构建/检查/离线工具的进程内常量或运行状态，不承载生产租户请求 |
 | deploy/rehearse-full-activation.mjs:5 | db | 构建/检查/离线工具的进程内常量或运行状态，不承载生产租户请求 |
 | deploy/rehearse-release-nginx.mjs:18 | template | 构建/检查/离线工具的进程内常量或运行状态，不承载生产租户请求 |
@@ -20,10 +19,10 @@
 | lib/grouped-number-repair-service.ts:4 | pending | 按服务端tenantId键控；只读先拒绝；任务finally删除本租户Promise |
 | lib/kingdom-repair-service.ts:4 | pending | 按服务端tenantId键控；只读先拒绝；任务finally删除本租户Promise |
 | lib/recommendation-history-service.ts:18 | legacyWork | 按服务端tenantId键控；只读先拒绝；任务finally删除本租户Promise |
-| lib/runtime-node.mjs:16 | database | 统一连接/无租户结果的访问器；每次业务执行重新核验上下文和tenant_id |
-| lib/runtime-node.mjs:16 | accounts | 统一连接/无租户结果的访问器；每次业务执行重新核验上下文和tenant_id |
-| lib/runtime-node.mjs:16 | access | 统一连接/无租户结果的访问器；每次业务执行重新核验上下文和tenant_id |
-| lib/runtime-node.mjs:109 | publicFetch | 仅后台租户租约上下文启用的匿名GET字节缓存；逐跳DNS重验、15秒/8MB/64项，POST/Webhook与手工请求不缓存，无租户业务结果 |
+| lib/runtime-node.mjs:20 | database | 统一连接/无租户结果的访问器；每次业务执行重新核验上下文和tenant_id |
+| lib/runtime-node.mjs:20 | accounts | 统一连接/无租户结果的访问器；每次业务执行重新核验上下文和tenant_id |
+| lib/runtime-node.mjs:20 | access | 统一连接/无租户结果的访问器；每次业务执行重新核验上下文和tenant_id |
+| lib/runtime-node.mjs:113 | publicFetch | 仅后台租户租约上下文启用的匿名GET字节缓存；逐跳DNS重验、15秒/8MB/64项，POST/Webhook与手工请求不缓存，无租户业务结果 |
 | lib/tenancy/context.mjs:5 | contexts | WeakMap的键是不可伪造能力；会话/租户/权限每次重验，不缓存查询结果 |
 | lib/tenancy/http-access.mjs:13 | tenantFields | 仅模块内固定策略集合，不写入租户数据，不在请求中修改 |
 | lib/tenancy/offline-admin.mjs:4 | grants | 仅离线进程的WeakMap能力，绑定数据库、超级管理员身份/认证版本和操作目的；运行时禁止导入，不保存明文密码 |
@@ -52,7 +51,7 @@
 | scripts/pnpm-install.mjs:21 | STORE_STATES | 构建/检查/离线工具的进程内常量或运行状态，不承载生产租户请求 |
 | scripts/pnpm-install.mjs:25 | OPERATIONAL_FAILURE_CODES | 构建/检查/离线工具的进程内常量或运行状态，不承载生产租户请求 |
 | scripts/test-linux-tenancy-stage1.mjs:13 | errors | 构建/检查/离线工具的进程内常量或运行状态，不承载生产租户请求 |
-| scripts/test-linux-tenancy-stage2.mjs:14 | childExit | 函数定义，Map/Set/Promise在每次调用内创建；没有共享结果缓存 |
+| scripts/test-linux-tenancy-stage2.mjs:15 | childExit | 函数定义，Map/Set/Promise在每次调用内创建；没有共享结果缓存 |
 | scripts/vite/sites-vite-plugin.ts:12 | localHosts | 构建/检查/离线工具的进程内常量或运行状态，不承载生产租户请求 |
 | scripts/vite/sites-vite-plugin.ts:13 | localAddresses | 构建/检查/离线工具的进程内常量或运行状态，不承载生产租户请求 |
 | scripts/vite/sites-vite-plugin.ts:14 | authPaths | 构建/检查/离线工具的进程内常量或运行状态，不承载生产租户请求 |
@@ -70,6 +69,7 @@
 | tests/combination-repair-workflow.mjs:17 | own | 仅隔离测试进程的夹具/会话/模拟记录，不被生产构建导入 |
 | tests/combination-repair-workflow.mjs:22 | ledger | 仅隔离测试进程的夹具/会话/模拟记录，不被生产构建导入 |
 | tests/combination-repair-workflow.mjs:25 | result | 仅隔离测试进程的夹具/会话/模拟记录，不被生产构建导入 |
+| tests/combination-score-workflow.mjs:5 | cookie | 仅隔离测试进程的夹具/会话/模拟记录，不被生产构建导入 |
 | tests/combination-workflow.mjs:3 | cookie | 仅隔离测试进程的夹具/会话/模拟记录，不被生产构建导入 |
 | tests/combination-workflow.mjs:13 | r | 仅隔离测试进程的夹具/会话/模拟记录，不被生产构建导入 |
 | tests/combination-workflow.mjs:14 | profiles | 仅隔离测试进程的夹具/会话/模拟记录，不被生产构建导入 |
@@ -121,6 +121,7 @@
 | tests/first-complete-workflow.mjs:2 | cookie | 仅隔离测试进程的夹具/会话/模拟记录，不被生产构建导入 |
 | tests/first-complete-workflow.mjs:10 | stored | 仅隔离测试进程的夹具/会话/模拟记录，不被生产构建导入 |
 | tests/first-complete-workflow.mjs:11 | state | 仅隔离测试进程的夹具/会话/模拟记录，不被生产构建导入 |
+| tests/fixtures/collector-recovery.mjs:6 | dispatches | 仅隔离测试进程的夹具/会话/模拟记录，不被生产构建导入 |
 | tests/fixtures/stage6-closed-network.mjs:6 | ports | 仅隔离测试进程的夹具/会话/模拟记录，不被生产构建导入 |
 | tests/history-scope-display-workflow.mjs:2 | cookie | 仅隔离测试进程的夹具/会话/模拟记录，不被生产构建导入 |
 | tests/history-scope-display-workflow.mjs:10 | expected | 仅隔离测试进程的夹具/会话/模拟记录，不被生产构建导入 |
@@ -236,10 +237,10 @@
 | tests/tenant-backup.test.mjs:13 | archive | 仅隔离测试进程的夹具/会话/模拟记录，不被生产构建导入 |
 | tests/tenant-backup.test.mjs:13 | full | 仅隔离测试进程的夹具/会话/模拟记录，不被生产构建导入 |
 | tests/tenant-backup.test.mjs:13 | exported | 仅隔离测试进程的夹具/会话/模拟记录，不被生产构建导入 |
-| tests/tenant-http.integration.mjs:14 | fixture | 仅隔离测试进程的夹具/会话/模拟记录，不被生产构建导入 |
-| tests/tenant-http.integration.mjs:14 | server | 仅隔离测试进程的夹具/会话/模拟记录，不被生产构建导入 |
-| tests/tenant-http.integration.mjs:14 | cookies | 仅隔离测试进程的夹具/会话/模拟记录，不被生产构建导入 |
-| tests/tenant-http.integration.mjs:14 | serverError | 仅隔离测试进程的夹具/会话/模拟记录，不被生产构建导入 |
+| tests/tenant-http.integration.mjs:15 | fixture | 仅隔离测试进程的夹具/会话/模拟记录，不被生产构建导入 |
+| tests/tenant-http.integration.mjs:15 | server | 仅隔离测试进程的夹具/会话/模拟记录，不被生产构建导入 |
+| tests/tenant-http.integration.mjs:15 | cookies | 仅隔离测试进程的夹具/会话/模拟记录，不被生产构建导入 |
+| tests/tenant-http.integration.mjs:15 | serverError | 仅隔离测试进程的夹具/会话/模拟记录，不被生产构建导入 |
 | tests/trash-purge-workflow.mjs:2 | cookie | 仅隔离测试进程的夹具/会话/模拟记录，不被生产构建导入 |
 | tests/trash-purge-workflow.mjs:27 | responses | 仅隔离测试进程的夹具/会话/模拟记录，不被生产构建导入 |
 

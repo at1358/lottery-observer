@@ -9,6 +9,7 @@ import {tenantFixture,acceptAllStagesForIsolatedTest} from './fixtures/tenant-da
 import {ROLE_TEMPLATES,effectivePermissions} from '../lib/tenancy/permissions.mjs';
 import {STATE_FIELDS,stateFields} from '../lib/tenancy/state-fields.mjs';
 import {GET_POLICY,POST_POLICY,OPERATION_POLICY,PLATFORM_POLICY} from '../lib/tenancy/route-policy.mjs';
+import {registeredSetting} from '../lib/tenancy/settings-registry.mjs';
 import {PRIVATE_TABLES} from '../lib/tenancy/tables.mjs';
 
 let fixture,server,cookies={},serverError='';
@@ -148,6 +149,24 @@ test('HTTP-POSITIVE cost and combinations calculate from this tenant only and ne
  const result=await api('combinations/calculate',{id:combo.plan.id,issue:'303'});assert.ok(result);
  r=await request('GET','combinations?plan='+combo.plan.id);assert.equal(r.status,200,r.text.slice(0,250));assert.equal(r.value.report.overall.computed,1);
  r=await request('GET','state?view=draws');assert.equal(r.status,200);assert.equal(r.value.historySource.enabled,false);assert.equal(r.value.historySource.url,undefined);assert.equal(r.value.drawSchedule.enabled,false);
+});
+test('HTTP-SCORE15 51 conditions and stored scoring results are tenant private',async()=>{
+ assert.ok(PRIVATE_TABLES.includes('settings'));
+ const steps=Array.from({length:51},(_,i)=>({type:'manual',mode:'include',kind:'号码',values:String(i%49+1)}));
+ const r=await request('POST','combinations/save',{name:'B-score15',year:2026,baseMode:'all',steps,algorithm:'score15',scoring:{version:1,minimumSources:3,missingPolicy:'available'},targetMode:'fixed',fixedIssue:'303',calculation:{enabled:false,refreshSources:false},push:{enabled:false}});
+ assert.equal(r.status,200,r.text.slice(0,200));const id=r.value.plan.id;
+ const stored=await request('GET','combinations?plan='+id);assert.equal(stored.status,200);
+ assert.equal(stored.value.plans.find(p=>p.id===id).steps.length,51);
+ const computed=await request('POST','combinations/calculate',{id,issue:'303'});
+ assert.equal(computed.status,200,computed.text.slice(0,200));assert.equal(computed.value.result.status,'complete');
+ assert.equal(new Set(computed.value.result.numbers).size,15);assert.equal(computed.value.result.scoreDetails.length,49);
+ const rows=fixture.db.prepare("SELECT tenant_id,key FROM settings WHERE key LIKE ?").all('combination%:'+id+'%');
+ for(const prefix of ['combinationPlan:','combinationRuntime:','combinationResult:'])assert.ok(rows.some(r=>r.key.startsWith(prefix)),prefix);
+ for(const row of rows){assert.equal(row.tenant_id,'b');assert.ok(registeredSetting(row.key));}
+ await deniedCase('GET','combinations?plan='+id,undefined,'a');
+ await deniedCase('POST','combinations/calculate',{id,issue:'303'},'a');
+ await deniedCase('GET','combinations?plan='+ids.comboA);
+ await deniedCase('POST','combinations/calculate',{id:ids.comboA,issue:'303'});
 });
 test('HTTP-MENU hidden desktop/mobile routes and foreign detail pages are 404, not just hidden buttons',async()=>{
  for(const [path,user] of [['/?view=sources','empty'],['/m?view=users','b'],['/materials/source-a','b'],['/m/materials/source-a','b'],['/self-materials/'+ids.customA,'b']]){

@@ -47,6 +47,20 @@ assert.equal(waiting.waiting,1);assert.equal(waiting.failed,0);assert.equal(wait
 const runtime=db.prepare('SELECT next_run,daily_time,enabled FROM sources WHERE id=?').get(stale.id);
 assert.equal(runtime.daily_time,'11:00');assert.equal(runtime.enabled,1);assert.ok(Date.parse(runtime.next_run)<=Date.now()+61*60000);assert.ok(Date.parse(runtime.next_run)>Date.now()+59*60000);
 write('recovery-body.html',body(staleName));assert.equal((await api('sources/crawl',{id:stale.id})).inserted,1);assert.equal(db.prepare('SELECT next_run,error FROM sources WHERE id=?').get(stale.id).next_run,runtime.next_run);assert.equal(db.prepare('SELECT error FROM sources WHERE id=?').get(stale.id).error,null);
+// Regression for the two production formats. Repeat each crawl to check first-archive immutability.
+db.prepare("DELETE FROM settings WHERE key='expectedDrawPeriods'").run();
+for(const [source,values] of [
+ [{name:'490107.com稳赚15码',locator_identity:'广西汇《稳赚15码》4901077.com',url:'https://h3.wanpz.com/script/490107/dynamic_500069_1.js',kind:'15码',selector:'#yxym',entry_mode:'direct',sample:'340期:稳赚15码【01 02 03 04 05 06 07 08 09 10 11 12 13 14 15】'},[7,10,11,12,19,20,22,26,27,31,34,39,40,42,48]],
+ [{name:'各显神通【绝杀⑩码】',url:'https://qa-recovery-lines.example/',kind:'杀号码',selector:'auto',entry_mode:'navigation',entry_keyword:'各显神通',sample:'348期:绝杀⑩码【01 02 03 04 05 06 07 08 09 10】开:？00准'},[8,20,32,44,3,15,27,39,2,14]]
+]){
+ const added=await api('source',{...source,year:2026,enabled:false,interval:120,collectNow:true});
+ assert.equal(added.warning,null,source.name+': '+added.warning);
+ const read=()=>db.prepare("SELECT id,raw,first_seen,parsed FROM predictions WHERE source_id=? AND year=2026 AND issue='349'").get(added.id);
+ const first=read();assert.ok(first,source.name);const parsed=JSON.parse(first.parsed);
+ assert.equal(parsed.valid,true);assert.deepEqual([...parsed.values].sort((a,b)=>a-b),[...values].sort((a,b)=>a-b));
+ assert.equal((await api('sources/crawl',{id:added.id})).inserted,0);assert.deepEqual(read(),first);
+ console.log('PASS collector 349: '+source.name+' '+values.length+' verified');
+}
 if(priorExpected)db.prepare('UPDATE settings SET value=? WHERE key=\'expectedDrawPeriods\'').run(priorExpected.value);else db.prepare("DELETE FROM settings WHERE key='expectedDrawPeriods'").run();
 assert.equal(db.prepare('PRAGMA quick_check').get().quick_check,'ok');db.close();
 console.log('PASS: blocked entry redirect never visited, retained same-author body recovery, first archives and schedules preserved, public widget Referer and verification classification, stale-period batch rejection, hourly enabled retries and complete-period recovery.');
