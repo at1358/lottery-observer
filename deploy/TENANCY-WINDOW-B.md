@@ -1,14 +1,14 @@
-# 窗口B逐条命令清单：tenancy-v1.0.5 / 2026-12-17（新版本待确认，未迁移）
+# 窗口B逐条命令清单：tenancy-v1.0.6 / 2026-12-16（新版本待确认，未迁移）
 
 
-版本模板，绑定不可变标签tenancy-v1.0.5及待填提交/制品摘要。本功能生产兼容版bc73633已于12月14日09:40获本轮明确批准上线；本新多租户包仍待独立批准。旧tenancy-v1.0.4批准不能适用本新包。仅进行授权的最新VACUUM副本和0700隔离演练，不迁移、切换或更改生产服务。
+版本模板，绑定不可变标签 tenancy-v1.0.6，提交 __APPROVED_COMMIT__。本次仅为准备，需审阅已填值清单并另行明确批准。原 v1.0.4 批准不适用本包，原 v1.0.5 不移动。
 
 新版本待批准与开工门禁分别记录：
 
-- [ ] 证书timer至少一次真正正式自动续期；记录timer触发时间、续期日志、新指纹与Nginx加载回执。仅定时检查退出0、手动续期或dry-run不算。
+- [x] 12月15日12:03:00 正式定时续期，12:07:53.658 取得匹配的 Nginx 回执。12月16日09:34核验，15:29复查 443 和 8443 均已加载新指纹 69:34:63:3D…BC:2E:DF:81。
 - [x] 原签名Android 1.1.0→1.2.0真机覆盖安装、HTTPS登录、导出、退出及在线更新已由用户确认通过；上线当天复核签名包摘要。
 - [ ] 审阅本新标签/制品/清单后明确回复“同意部署”；负责人本人在自己的SSH终端执行第10节P1–P4，遇STOP立即停报。
-- [ ] 12月17日开始前取得timer触发时间、新证书指纹及匹配的reload回执；不能用手动续期、dry-run或未到期检查代替。
+- [ ] 开始前复核定时器、有效证书和匹配回执，8443 独立配置及管理页正常。
 - [ ] 当天最新生产一致性副本precheck为readyForMigration=true。任一开工门禁不满足就不开始；本次准备预检不代替上线当天结果。
 
 A7真机已由用户确认通过，34号记录确认A4恢复；公共清单仍1.1.0/code2。真实自动正式续期以本次证据及上线当天复核为准，不用手动续期/未到期检查退出0凑门禁。本轮仅准备，不发布APK或迁移。
@@ -17,22 +17,22 @@ A7真机已由用户确认通过，34号记录确认A4恢复；公共清单仍1.
 
 | 内容 | 固定值 |
 | --- | --- |
-| 业务包 | `period-observer-tenancy-v1.0.5.tar.gz`，9,099,202字节 |
+| 业务包 | `period-observer-tenancy-v1.0.6.tar.gz`，__ARTIFACT_BYTES__字节 |
 | 业务包SHA-256 | `__APPROVED_ARTIFACT_SHA256__` |
 | 原签名APK | `PeriodObserver-1.2.0.apk`，versionCode=3 |
 | APK SHA-256 | `c72f963e85dbaf2d871d477b261dcd8ed8120fe951d0b694736a47c1381b29a8` |
 
-业务包本机位置：`D:\aifx\lottery-observer-github\outputs\tenancy-release-v101\outputs\period-observer-tenancy-v1.0.5.tar.gz`。APK本机位置：`D:\aifx\lottery-observer-github\outputs\android-release\PeriodObserver-1.2.0.apk`。真机验收与正式发布只使用原签名包，CI的未签名APK不能代替。
+业务包本机位置：`D:\aifx\lottery-observer-github\outputs\tenancy-release-v101\outputs\period-observer-tenancy-v1.0.6.tar.gz`。APK本机位置：`D:\aifx\lottery-observer-github\outputs\android-release\PeriodObserver-1.2.0.apk`。真机验收与正式发布只使用原签名包，CI的未签名APK不能代替。
 
 所有服务器段在本人root SSH的**交互Bash**逐段执行，不把整个文档一次粘贴执行，不开启命令跟踪。除第0节首次创建环境文件外，每个执行段第一行都重新source同一份env.sh；失败只打印STOP并从本段函数return，交互终端保留。source失败时整个命令组短路，不执行该段。遇到输入口令/确认文本就由负责人接管TTY。每一检查点不符先停报；20:00尚未验收完成按第7节，20:30前恢复正常业务。
 
-**本次待确认窗口：2026-12-17（周四）14:00–20:00，北京时间；20:30前完成或回滚。未获本版本批准，不开始。** 分支release/tenancy-v1.0.0，固定标签tenancy-v1.0.5；保留78c1004/f7eadd1、11477d5/3cbe1fc、a8436f6/f8e67a4，并合入评分15码d8c26a3/bc73633。原tenancy-v1.0.4标签不移动。当天仍须最新VACUUM副本预检，之前准备报告不替代当天预检。
+**拟执行窗口为北京时间 2026-12-16（周三）17:30–19:00，19:00 起禁止启动升级阶段，P1 必须在 19:00 前启动。** 19:00 仍需下一升级阶段时停止升级，按第7节处理。不得强杀正在提交的数据库事务。20:00 前未验收即转回滚，20:30 前全部结束。21:30 前后不维护。若 17:30 前准备未完成，停报并改约 12月17日14:00，当前守卫不会在次日放行，需重新确认。
 
 执行前负责人须确认本清单、Android 1.1.0→1.2.0真机覆盖安装/登录/导出/退出/更新全部通过，并取得至少一次**timer触发的正式自动续期**证据。12月12日的手动force-renewal及dry-run均不计入该门禁。缺项保持旧版运行，不开始维护。
 
 正式操作由负责人在线协同。新版本须在审阅新清单后另行明确“同意部署”，到窗口开始前再次报告真实自动续期和当天最新副本readyForMigration=true，缺项不开始。迁移口令、enable-tenancy现有admin密码和确认内容均由负责人本人TTY输入；代理到这些关口停止，不收聊天口令、不代填、不把秘密写文件或参数。副本临时身份和随机口令不是生产凭证。
 
-维护及回滚须20:30前完成，预留回滚时间，20:00仍未核验完成就进入第7节；不在21:30前后维护。回滚阶段不受下面的“继续升级”时间守卫阻挡。21:35截止和21:38开奖的当晚观察仅做只读核对，不能提前宣称实际执行成功。
+资料截止按各来源实际配置，开奖按已确认的每天21:35验收。晚间只读观察。回滚不受升级时间守卫限制。
 
 ```sh
 # 时间守卫、错误处理及恢复函数统一保存在第0节创建的env.sh；不在这里单独执行命令。
@@ -44,11 +44,11 @@ A7真机已由用户确认通过，34号记录确认A4恢复；公共清单仍1.
 
 北京时间2026-12-15（周二）20:00冻结代码；之后仅修bug。任何修复必须说明故障、最小范围、回归验证，用新标签与新摘要，不移动已验证标签。新增功能改到本次窗口之外另行计划。
 
-本次tenancy-v1.0.5尚未批准。必须先交完整SHA/制品摘要、范围、验证和本清单，等待用户明确“同意部署”。旧v1.0.4批准和12月14日单租户评分功能批准均不适用本多租户新包。批准应包含第7节回滚：维护503期间先核对旧库/旧代码/登录/开奖，再恢复Window A；遇STOP停报，不自行重试。
+tenancy-v1.0.6 待单独批准。必须先交提交、业务包和 APK 摘要、验证结果及本清单，等待负责人明确回复“同意部署”。遇 STOP 立即停报。回滚全程保持 503，旧库数据、登录、开奖均正常后才恢复 Window A。
 
 ## 0. 维护窗口前准备
 
-1. 固定发布分支`release/tenancy-v1.0.0`和标签`tenancy-v1.0.5`，只从该标签构建；标签后的修复另行审阅，用新标签，不移动原标签。不要在停机期间npm安装或编译。
+1. 固定发布分支`release/tenancy-v1.0.0`和标签`tenancy-v1.0.6`，只从该标签构建；标签后的修复另行审阅，用新标签，不移动原标签。不要在停机期间npm安装或编译。
 2. 窗口A已完成IP HTTPS、每6小时续期、每日检查及独立机器人告警。监控固定在`/opt/period-observer-cert-monitor`，不跟随current、不重装，也不把CERT_ALERT_WEBHOOK搬进应用环境/备份。Android必须先取得真机验收；推广公共APK清单需负责人确认，窗口A的定向测试不代表全站发布。
 3. 服务器本机root终端执行；`systemctl show`确认真实EnvironmentFile和WorkingDirectory，仅读DATA_DIR，不显示整份含令牌的环境文件。
 
@@ -65,11 +65,36 @@ b_check() {
   if test "$rc" -ne 0; then b_stop "上一条命令失败（状态 $rc）；本段停止，不继续下一段"; return 1; fi
 }
 b_check_window() {
-  b_check python3 - <<'PY' || return 1
+  b_check python3 -I - <<'PY' || return 1
 import datetime
 now=datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=8)))
-assert now.strftime('%Y-%m-%d')=='2026-12-17' and '14:00'<=now.strftime('%H:%M')<'20:00', '不在已确认的升级时段；已迁移时按第7节准备回滚'
+if now.strftime('%Y-%m-%d')!='2026-12-16' or not ('17:30'<=now.strftime('%H:%M')<'19:00'): raise ValueError('不在本次升级时段，停止升级，已进入维护时按第7节处理')
 print('WINDOW_B_TIME_OK',now.isoformat())
+PY
+}
+b_check_8443() {
+  b_check systemctl is-active aws-quick2api.service || return 1
+  b_check python3 -I - <<'PY' || return 1
+import ssl,socket,hashlib,http.client,pathlib,json,re
+from pathlib import Path as P
+site=P('/etc/nginx/conf.d/period-observer.conf')
+other=P('/etc/nginx/conf.d/aws-quick2api.conf')
+assert hashlib.sha256(other.read_bytes()).hexdigest()=='4b6a2b5f61d2cf68f093322cb06511d8f954737cb9a35eae5745dec7bcca42e2'
+assert other.is_file() and not other.samefile(site)
+def sha(p):return hashlib.sha256(p.read_bytes()).hexdigest()
+assert not re.search(r'(?m)^\s*listen\s+[^;]*\b8443\b',site.read_text())
+assert re.search(r'(?m)^\s*listen\s+[^;]*\b8443\b',other.read_text())
+def cert(port):
+ with socket.create_connection(('127.0.0.1',port),timeout=7) as s,ssl.create_default_context().wrap_socket(s,server_hostname='8.134.37.202') as t:
+  if port==8443:
+   t.sendall(b'GET /dashboard HTTP/1.1\r\nHost: 8.134.37.202:8443\r\nConnection: close\r\n\r\n')
+   res=http.client.HTTPResponse(t);res.begin();assert res.status==200, res.status
+   html=res.read(1048576);assert b'<html' in html.lower()
+  return hashlib.sha256(t.getpeercert(True)).digest().hex(':').upper()
+a,b=cert(443),cert(8443)
+receipt=json.loads(P('/var/lib/period-observer-cert-monitor/reload-receipt.json').read_text())
+assert a==b==receipt['fingerprint']
+print('HTTPS_8443_OK',json.dumps(dict(file=str(other),sha256=sha(other),dashboard=200,main=str(site),mainSHA=sha(site),sameCertificate=True,fingerprint=a,receipt=receipt['at'])))
 PY
 }
 b_save() {
@@ -139,17 +164,20 @@ b_stop_tick() {
 b0_initialize() {
   b_check test "$(id -u)" = 0 || return 1
   b_check_window || return 1
+  b_check_8443 || return 1
   NODE_BIN=/opt/period-observer-node/current/bin/node
   CURRENT=/opt/period-observer/current
+  # 8443 只读核验。只允许本清单替换 period-observer.conf。
   NGINX_SITE=/etc/nginx/conf.d/period-observer.conf
   OLD_RELEASE=$(readlink -f "$CURRENT") || { b_stop 'current解析失败'; return 1; }
-  RELEASE_TAG=tenancy-v1.0.5
+  b_check test "$(cat "$OLD_RELEASE/RELEASE_COMMIT")" = 319a6bbe6ed76ae380a5dd3fc51d583e8e9b7bad || return 1
+  RELEASE_TAG=tenancy-v1.0.6
   RELEASE_COMMIT=__APPROVED_COMMIT__
   ARTIFACT_SHA256=__APPROVED_ARTIFACT_SHA256__
   TARGET_RELEASE=/opt/period-observer/releases/$RELEASE_TAG
   DATA_DIR=/var/lib/period-observer
   BACKUP_DIR=/var/backups/period-observer/tenancy-$(date -u +%Y%m%dT%H%M%SZ)
-  B_STATE_DIR=/root/private/window-b-tenancy-v1.0.5
+  B_STATE_DIR=/root/private/window-b-tenancy-v1.0.6
   b_check test ! -e "$B_STATE_DIR/env.sh" || return 1
   b_check test ! -e "$BACKUP_DIR" || return 1
   b_check test "$OLD_RELEASE" != "$TARGET_RELEASE" || return 1
@@ -167,7 +195,7 @@ b0_initialize() {
   for name in NODE_BIN CURRENT NGINX_SITE OLD_RELEASE RELEASE_TAG RELEASE_COMMIT ARTIFACT_SHA256 TARGET_RELEASE DATA_DIR BACKUP_DIR B_STATE_DIR APP_USER APP_GROUP; do
     printf '%s=%q\n' "$name" "${!name}" >> "$B_STATE_DIR/env.sh" || { b_stop '保存变量失败'; return 1; }
   done
-  for fn in b_stop b_check b_check_window b_save b_wait_tick b_assert_stopped b_nginx_diff b_restore_window_a b_install_nginx b_stop_tick; do
+  for fn in b_stop b_check b_check_window b_check_8443 b_save b_wait_tick b_assert_stopped b_nginx_diff b_restore_window_a b_install_nginx b_stop_tick; do
     declare -f "$fn" >> "$B_STATE_DIR/env.sh" || { b_stop '保存函数失败'; return 1; }
   done
   b_check chmod 600 "$B_STATE_DIR/env.sh" || return 1
@@ -179,13 +207,15 @@ b0_initialize || printf '%s\n' 'STOP: 初始化未完成；停下报告，不继
 
 检查点：本人确认有效EnvironmentFile的DATA_DIR一致（只读取对应路径，不展示整份含令牌文件）；Node24，OLD_RELEASE为真实当前旧版。2倍逻辑库+64MiB为最低迁移备份余量，另留WAL/增长；全库恢复预留6倍。APP_USER/APP_GROUP此时已保存，迁移后提前失败也可回滚。任一不符停止，不猜路径。初始化不会自动批准维护：仍须先取得真实timer续期证据及本版本“同意部署”。第0节前先核对真实DATA_DIR；不能用此填值代替现场确认。
 
+8443 服务独立配置 /etc/nginx/conf.d/aws-quick2api.conf。只读检查其摘要、服务、/dashboard 返回 200 及证书链、IP、443 与 8443 指纹和加载回执。不得编辑、替换或删除该文件，不重启该应用。第0、2、5、6、7节按照检查点复核，并从外部确认 https://8.134.37.202:8443/dashboard 可访问，不输入密码。
+
 **SSH断线重连：不要重跑上面的初始化，不重新生成BACKUP_DIR、不覆盖旧环境备份。** env.sh保存本轮全部公共变量（含时间戳备份目录）、错误/恢复函数；仅追加实际快照路径和观察时间，不保存口令。本人进入交互Bash：
 
 ```sh
-source /root/private/window-b-tenancy-v1.0.5/env.sh && {
+source /root/private/window-b-tenancy-v1.0.6/env.sh && {
 b0_reconnect() {
-b_check test -O /root/private/window-b-tenancy-v1.0.5/env.sh || return 1
-b_check test "$(stat -c %a /root/private/window-b-tenancy-v1.0.5/env.sh)" = 600 || return 1
+b_check test -O /root/private/window-b-tenancy-v1.0.6/env.sh || return 1
+b_check test "$(stat -c %a /root/private/window-b-tenancy-v1.0.6/env.sh)" = 600 || return 1
 printf 'B_STATE %s %s %s\n' "$BACKUP_DIR" "$OLD_RELEASE" "$RELEASE_TAG"
 # 先核对current、维护标记、服务和migration.json，确定上次停在哪；未查明前不重跑迁移。
 }
@@ -196,10 +226,10 @@ b0_reconnect
 本次直接使用已测试的固定业务包，停机期间不安装依赖/重新构建。门禁通过且获准开始后，先新建0700的`/root/private/window-b`，使用既有SSH方式将上述业务包和原签名APK传到该目录；不传签名私钥。核验摘要后才展开到**全新目录**，不切current：
 
 ```sh
-source /root/private/window-b-tenancy-v1.0.5/env.sh && {
+source /root/private/window-b-tenancy-v1.0.6/env.sh && {
 b0_unpack() {
 b_check_window || return 1
-ARTIFACT_INPUT=/root/private/window-b/period-observer-tenancy-v1.0.5.tar.gz
+ARTIFACT_INPUT=/root/private/window-b/period-observer-tenancy-v1.0.6.tar.gz
 b_check test -f "$ARTIFACT_INPUT" || return 1
 actual=$(sha256sum "$ARTIFACT_INPUT") || { b_stop '计算业务包摘要失败'; return 1; }
 b_check test "${actual%% *}" = "$ARTIFACT_SHA256" || return 1
@@ -219,7 +249,7 @@ b0_unpack
 ## 1. 在线一致性副本与只读预检
 
 ```sh
-source /root/private/window-b-tenancy-v1.0.5/env.sh && {
+source /root/private/window-b-tenancy-v1.0.6/env.sh && {
 b1_precheck() {
 b_check_window || return 1
 b_check test ! -e "$BACKUP_DIR/precheck.sqlite" || return 1
@@ -234,7 +264,7 @@ b1_precheck
 上一段完全结束且返回0后，另段验证报告，不只看退出码：
 
 ```sh
-source /root/private/window-b-tenancy-v1.0.5/env.sh && {
+source /root/private/window-b-tenancy-v1.0.6/env.sh && {
 b1_verify_report() {
 b_check python3 - "$BACKUP_DIR/precheck.json" <<'PY' || return 1
 import json,sys
@@ -256,7 +286,7 @@ b1_verify_report
 此步骤现在不执行。先确认上面的自动续期/真机/清单门禁，再核验本地原签名1.2.0 APK并上传到下面的服务器私有路径。**必须在第2节维护和第5节关闭HTTP业务之前完成**，让旧1.1.0 APK仍能通过HTTP清单和下载地址升级；安装需要手机用户确认，不把清单发布当作所有手机均已升级。
 
 ```sh
-source /root/private/window-b-tenancy-v1.0.5/env.sh && {
+source /root/private/window-b-tenancy-v1.0.6/env.sh && {
 b1_publish_apk() {
 b_check_window || return 1
 APK_INPUT=/root/private/window-b/PeriodObserver-1.2.0.apk
@@ -299,9 +329,10 @@ b1_publish_apk
 通知用户暂停操作，确认没有手动采集、重算、推送在执行。HTTPS最终配置需包含维护标记判断。
 
 ```sh
-source /root/private/window-b-tenancy-v1.0.5/env.sh && {
+source /root/private/window-b-tenancy-v1.0.6/env.sh && {
 b2_maintenance() {
 b_check_window || return 1
+b_check_8443 || return 1
 b_check test -f "$BACKUP_DIR/public-apk-verified" || return 1
 b_check test ! -e "$BACKUP_DIR/window-a.nginx.conf" || return 1
 b_check cp -p "$NGINX_SITE" "$BACKUP_DIR/window-a.nginx.conf" || return 1
@@ -324,6 +355,7 @@ if ! b_install_nginx "$BACKUP_DIR/nginx.maintenance.conf"; then
   # helper已先尝试恢复window-a.nginx.conf、nginx -t、reload，然后返回失败。
   b_stop '维护配置未生效；已停止本段，不停止应用、不继续迁移'; return 1
 fi
+b_check_8443 || return 1
 b_check systemctl stop period-observer-tick.timer || return 1
 }
 b2_maintenance
@@ -333,7 +365,7 @@ b2_maintenance
 轮询`systemctl show period-observer-tick.service -p ActiveState --value`，直到既不是active、activating，也不是deactivating；不能仅凭oneshot没有active就判断结束。再等待最后的HTTP原子同步完成，检查近期tick日志和任务租约。若仍有任务，延后维护，不强杀正在写入的任务。
 
 ```sh
-source /root/private/window-b-tenancy-v1.0.5/env.sh && {
+source /root/private/window-b-tenancy-v1.0.6/env.sh && {
 b2_stop_application() {
 b_wait_tick || return 1
 b_check systemctl show period-observer-tick.service -p ActiveState || return 1
@@ -352,7 +384,7 @@ b2_stop_application
 ## 3. 备份环境与执行迁移
 
 ```sh
-source /root/private/window-b-tenancy-v1.0.5/env.sh && {
+source /root/private/window-b-tenancy-v1.0.6/env.sh && {
 b3_prepare_migration() {
 b_check_window || return 1
 b_assert_stopped || return 1
@@ -385,7 +417,7 @@ b3_prepare_migration
 **切换current前**必须读取两个单元及所有drop-in，并检查有效参数（已按第2节停服务并等待原子任务结束）：
 
 ```sh
-source /root/private/window-b-tenancy-v1.0.5/env.sh && {
+source /root/private/window-b-tenancy-v1.0.6/env.sh && {
 b4_units_before() {
 b_check_window || return 1
 b_check systemctl cat period-observer.service period-observer-tick.service || return 1
@@ -401,7 +433,7 @@ b4_units_before
 仅在不符合时添加以下最小drop-in；保留原User、EnvironmentFile及权限加固，不替换整份单元：
 
 ```sh
-source /root/private/window-b-tenancy-v1.0.5/env.sh && {
+source /root/private/window-b-tenancy-v1.0.6/env.sh && {
 b4_fix_units_if_needed() {
 b_check_window || return 1
 b_assert_stopped || return 1
@@ -435,7 +467,7 @@ b4_fix_units_if_needed
 daemon-reload不会启动服务。若更晚drop-in仍覆盖路径则停止人工核对，不删除不明配置。
 
 ```sh
-source /root/private/window-b-tenancy-v1.0.5/env.sh && {
+source /root/private/window-b-tenancy-v1.0.6/env.sh && {
 b4_switch_current() {
 b_check_window || return 1
 b_assert_stopped || return 1
@@ -453,7 +485,7 @@ b4_switch_current
 **切换current后再次核对：**
 
 ```sh
-source /root/private/window-b-tenancy-v1.0.5/env.sh && {
+source /root/private/window-b-tenancy-v1.0.6/env.sh && {
 b4_units_after() {
 b_check systemctl cat period-observer.service period-observer-tick.service || return 1
 b_check systemctl show period-observer.service period-observer-tick.service -p ExecStart -p WorkingDirectory || return 1
@@ -479,7 +511,7 @@ b4_units_after
 ## 5. 启动应用并验证，暂不启动timer
 
 ```sh
-source /root/private/window-b-tenancy-v1.0.5/env.sh && {
+source /root/private/window-b-tenancy-v1.0.6/env.sh && {
 b5_start_application() {
 b_check_window || return 1
 b_check systemctl start period-observer.service || return 1
@@ -496,9 +528,10 @@ b5_start_application
 离线就绪已写入、应用已启动并通过本机隔离验证后，才把A配置替换成B模板关闭HTTP业务代理。保留原http作用域map前缀；确认公共APK清单/下载已按负责人批准准备，不能把定向测试误当作已全站发布：
 
 ```sh
-source /root/private/window-b-tenancy-v1.0.5/env.sh && {
+source /root/private/window-b-tenancy-v1.0.6/env.sh && {
 b5_apply_window_b_nginx() {
 b_check_window || return 1
+b_check_8443 || return 1
 b_check test -f "$BACKUP_DIR/window-a.nginx.conf" || return 1
 b_check python3 - "$NGINX_SITE" "$TARGET_RELEASE/deploy/tenancy-https.conf.example" "$BACKUP_DIR/nginx.window-b.conf" <<'PY' || return 1
 import pathlib,sys
@@ -508,8 +541,17 @@ PY
 
 b_nginx_diff "$BACKUP_DIR/nginx.window-b.conf" 'nginx-window-b' || return 1
 # 检查点：先核对diff并留档，确认仅HTTP业务关闭、HTTPS权限代理/备份路由等预期变化；不明差异STOP。
-# b_install_nginx校验diff时的两份摘要；语法或reload失败立即恢复window-a.nginx.conf并reload，再STOP/return。
-b_install_nginx "$BACKUP_DIR/nginx.window-b.conf" || return 1
+# 此处应用已切换，安装失败只恢复维护配置并保持 503，禁止提前开放 Window A。
+b_check touch /run/period-observer-maintenance || return 1
+b_check cmp -s "$BACKUP_DIR/nginx.maintenance.conf" "$NGINX_SITE" || return 1
+b_check test "$(sha256sum "$BACKUP_DIR/nginx.window-b.conf")" = "$B_NGINX_CANDIDATE" || return 1
+if ! install -m 644 "$BACKUP_DIR/nginx.window-b.conf" "$NGINX_SITE" || ! nginx -t || ! systemctl reload nginx; then
+  b_check install -m 644 "$BACKUP_DIR/nginx.maintenance.conf" "$NGINX_SITE" || return 1
+  b_check nginx -t || return 1
+  b_check systemctl reload nginx || return 1
+  b_stop 'B 配置未生效，已恢复维护配置并保留 503，停报'; return 1
+fi
+b_check_8443 || return 1
 }
 b5_apply_window_b_nginx
 } || printf '%s\n' 'STOP: 本段未完成；保留当前终端，停下报告，不执行下一段'
@@ -518,9 +560,10 @@ b5_apply_window_b_nginx
 检查点：80不再代理业务和登录，只保留ACME及旧APK更新下载，其他跳HTTPS；443仍因维护标记503。随后移除维护标记，用真实HTTPS登录核对默认租户来源/资料/目录/开奖/自建/组合/账本数量、首次原文、最新期数及权限。现有admin成为平台身份，其余用户仍属默认租户，密码不变。**所有旧会话包括Android重新登录。** 不创建预设密码账号。
 
 ```sh
-source /root/private/window-b-tenancy-v1.0.5/env.sh && {
+source /root/private/window-b-tenancy-v1.0.6/env.sh && {
 b5_open_https() {
 b_check_window || return 1
+b_check_8443 || return 1
 b_check rm -f /run/period-observer-maintenance || return 1
 }
 b5_open_https
@@ -534,7 +577,7 @@ b5_open_https
 普通0010升级保留原enabled和计划，**不要**执行全库恢复清单命令；它会拒绝没有清单的数据库。核验后：
 
 ```sh
-source /root/private/window-b-tenancy-v1.0.5/env.sh && {
+source /root/private/window-b-tenancy-v1.0.6/env.sh && {
 b6_start_and_observe() {
 b_check_window || return 1
 TICK_CHECK_FROM=$(date -u '+%Y-%m-%d %H:%M:%S UTC') || { b_stop '记录观察时间失败'; return 1; }
@@ -565,7 +608,7 @@ b6_start_and_observe
 日志可能只有通用Local scheduled request failed，还必须确认Result=success、ExecMainStatus=0；不能只搜不到403/503就通过。再只读检查默认租户状态，不触发额外业务：
 
 ```sh
-source /root/private/window-b-tenancy-v1.0.5/env.sh && {
+source /root/private/window-b-tenancy-v1.0.6/env.sh && {
 b6_verify_tenant_state() {
 b_check test -n "${TICK_CHECK_EPOCH:-}" || { b_stop_tick; return 1; }
 if ! "$NODE_BIN" --input-type=module - "$DATA_DIR/observer.sqlite" "$TICK_CHECK_EPOCH" <<'NODE'
@@ -582,6 +625,7 @@ NODE
 then
   b_stop_tick; return 1
 fi
+b_check_8443 || return 1
 }
 b6_verify_tenant_state
 } || printf '%s\n' 'STOP: 本段未完成；保留当前终端，停下报告，不执行下一段'
@@ -592,7 +636,7 @@ b6_verify_tenant_state
 如果走的是阶段5“全库导入独立新库”的灾备流程，先停应用和timer、验证新文件、安装到DATA_DIR、按前文就绪/HTTPS步骤验证；全库恢复默认仍暂停。随后才使用以下专用命令。
 
 ```sh
-source /root/private/window-b-tenancy-v1.0.5/env.sh && {
+source /root/private/window-b-tenancy-v1.0.6/env.sh && {
 b6_disaster_restore_only() {
 # 仅“全库灾备导入”才执行，普通0009/0010升级跳过本段；负责人本人操作TTY。
 b_assert_stopped || return 1
@@ -607,7 +651,7 @@ b6_disaster_restore_only
 仅确属全库恢复且逐租户预览核对通过后，负责人另段执行；普通本次升级不执行：
 
 ```sh
-source /root/private/window-b-tenancy-v1.0.5/env.sh && {
+source /root/private/window-b-tenancy-v1.0.6/env.sh && {
 b6_disaster_restore_confirmed() {
 b_assert_stopped || return 1
 b_check "$NODE_BIN" "$TARGET_RELEASE/deploy/restore-automation.mjs" --database "$DATA_DIR/observer.sqlite" --super-user admin --all-tenants || return 1
@@ -631,7 +675,7 @@ b6_disaster_restore_confirmed
 解密到**新私有文件**，不能覆盖当前库：
 
 ```sh
-source /root/private/window-b-tenancy-v1.0.5/env.sh && {
+source /root/private/window-b-tenancy-v1.0.6/env.sh && {
 b7_prepare_rollback() {
 # 回滚不调用升级时间守卫。
 b_check touch /run/period-observer-maintenance || return 1
@@ -645,6 +689,7 @@ http_status=$(curl -sS --max-time 15 -o /dev/null -w '%{http_code}' -H 'Host: 8.
 b_check test "$http_status" = 503 || return 1
 https_status=$(curl -sS --max-time 15 --resolve '8.134.37.202:443:127.0.0.1' -o /dev/null -w '%{http_code}' https://8.134.37.202/m) || { b_stop 'HTTPS维护探针失败'; return 1; }
 b_check test "$https_status" = 503 || return 1
+b_check_8443 || return 1
 b_check systemctl stop period-observer-tick.timer || return 1
 b_wait_tick || return 1
 b_check systemctl stop period-observer.service || return 1
@@ -660,7 +705,7 @@ b7_prepare_rollback
 交互输入快照口令并确认主机与新文件。工具验证GCM、旧库结构/关联、逐表哈希清单，清空会话/限流后输出结果；错误口令、篡改、截断、非旧库和已有输出文件都拒绝。将hashVerification与迁移报告迁移前数据核对；只恢复通过验证的文件。
 
 ```sh
-source /root/private/window-b-tenancy-v1.0.5/env.sh && {
+source /root/private/window-b-tenancy-v1.0.6/env.sh && {
 b7_restore_old_pair() {
 b_assert_stopped || return 1
 b_check test -f "$BACKUP_DIR/rollback-verified.sqlite" || return 1
@@ -709,14 +754,15 @@ b7_restore_old_pair
 **只有上述旧库数据、登录、开奖三项实际核验都正常，才另段执行下面的恢复开放命令。** 保存核验结果后再装回Window A；不能把“服务active”或哈希一致当作登录和开奖验收。
 
 ```sh
-source /root/private/window-b-tenancy-v1.0.5/env.sh && {
+source /root/private/window-b-tenancy-v1.0.6/env.sh && {
 b7_reopen_verified_legacy() {
 # 前置检查点：旧库数据、登录、开奖三项实测均通过，结果已留档；否则不要调用本函数。
+b_check_8443 || return 1
 b_check cmp -s "$BACKUP_DIR/nginx.maintenance.conf" "$NGINX_SITE" || return 1
 b_check test -f /run/period-observer-maintenance || return 1
 b_nginx_diff "$BACKUP_DIR/window-a.nginx.conf" 'nginx-rollback-open' || return 1
 b_check install -m 644 "$BACKUP_DIR/window-a.nginx.conf" "$NGINX_SITE" || return 1
-if ! nginx -t || ! systemctl reload nginx; then
+if ! nginx -t || ! systemctl reload nginx || ! b_check_8443; then
   # 重新保持维护配置，不开放未通过验证的Nginx；任何恢复失败都立即STOP。
   b_check install -m 644 "$BACKUP_DIR/nginx.maintenance.conf" "$NGINX_SITE" || return 1
   b_check nginx -t || return 1
@@ -738,7 +784,7 @@ b7_reopen_verified_legacy
 - `journalctl -u period-observer.service`：503门禁异常、401/403、SQLITE_BUSY/外键错误、worker异常；不把Cookie/请求体/带参URL复制到报告。
 - `journalctl -u period-observer-tick.service` 和timer：是否持续每分钟运行；租户轮转、超时退让、失败重试和延期是否合理。
 - 平台审计：离线就绪/恢复动作、切换及写入确认、拒绝的跨租户请求、用户状态变化。
-- 业务：21:30/21:35截止、配置的21:38或21:40开奖、21:45自建、21:50模拟；推送去重和失败重试；缺失资料不进入正确率分母。
+- 业务：21:30/21:35截止、21:35开奖、21:45自建、21:50模拟；推送去重和失败重试；缺失资料不进入正确率分母。
 - 默认租户历史资料数量/首次原文、账本余额、最新错误/正确期号；新租户仍不包含其他租户数据。
 - WebHook、提醒和采集计划状态，尤其灾备全库恢复后哪些租户已明确恢复；只用真实业务计划，不发送“测试”群消息。
 - IP短期证书剩余天数：每天运行`"$NODE_BIN" /opt/period-observer-cert-monitor/deploy/check-ip-certificate.mjs`，不少于3天；检查每日独立机器人告警和每6小时续期timer/日志。少于3天立即处理，不等观察结束；80挑战路由一直保留。CERT_ALERT_WEBHOOK始终只在独立服务器环境文件，不进入业务备份/API/审计。
@@ -746,24 +792,24 @@ b7_reopen_verified_legacy
 
 可选jobs复合索引与运行日志保留期限，放在7天观察期结束后作为独立迁移提案另行审阅。本标签不包含这些迁移，不自动删除运行日志或原文/历史证据。
 
-本标签的最新副本、完整迁移/回滚哈希和排行1/20方案耗时以随新标签交付的本次JSON为准；不沿用v1.0.4的旧报告。
+以本次新标签的副本预检、完整迁移和回滚哈希、评分实算、排行实测为准。
 
-本标签的最新副本、完整迁移/回滚哈希和排行1/20方案耗时以随新标签交付的本次JSON为准；不沿用v1.0.4的旧报告。
+评分方案在默认租户中核对 51 项条件，算法为 score15，禁止为验收改动原计划或触发真实采集与推送。
 
 建议在制品、IP证书、续期/告警和副本预检都提前完成的前提下预留 **10–15分钟维护窗口**，包含人工登录/权限/资料核对和回滚余量；这是本次数据规模的估算，不把模拟网络耗时当作实际外站响应保证。上线当天数据量或版本变化后重新演练。每阶段实测详见阶段6交付与生产副本JSON报告。
 
 
-## 9. 当日21:35 / 21:38只读业务验收与最终报告
+## 9. 当日21:35开奖及各来源截止的只读验收
 
-迁移及必要回滚必须20:30前完成。先报告技术验收与2分钟tick结果为“已完成、晚间业务观察待验收”；不能在14点拿模拟演练冒充当天21:35/21:38实际执行。
+迁移或回滚须在20:30前完成。先报告技术验收及两分钟巡检观察，晚间业务另行只读验收，不得提前宣称成功。
 
-本人确认服务器计划确为21:35截止、21:38开奖同步后，当晚仅只读观察：默认租户deadline/critical/normal状态持续刷新；当期collection_periods按配置截止落定；开奖job成功且draws最新期及6个平码/特码/生肖完整，复核及自建/组合/账本按各自计划更新。只报告实际成功和真实业务等待/失败原因，不为了凑通过修改资料或补发群测试。
+核对各来源实际截止及每天21:35开奖同步计划后，当晚仅只读观察：默认租户deadline/critical/normal状态持续刷新；当期collection_periods按配置截止落定；开奖job成功且draws最新期及6个平码/特码/生肖完整，复核及自建/组合/账本按各自计划更新。只报告实际成功和真实业务等待/失败原因，不为了凑通过修改资料或补发群测试。
 
 ```sh
-source /root/private/window-b-tenancy-v1.0.5/env.sh && {
+source /root/private/window-b-tenancy-v1.0.6/env.sh && {
 b9_evening_readonly() {
-# 当天21:40后只读取该时间段日志；不要手工触发tick/crawl/push。
-b_check env TZ=Asia/Shanghai journalctl -u period-observer-tick.service --since '2026-12-17 21:30:00' --until '2026-12-17 21:41:00' --no-pager || return 1
+# 当天21:41后只读取该时间段日志；不要手工触发tick/crawl/push。
+b_check env TZ=Asia/Shanghai journalctl -u period-observer-tick.service --since '2026-12-16 21:30:00' --until '2026-12-16 21:41:00' --no-pager || return 1
 }
 b9_evening_readonly
 } || printf '%s\n' 'STOP: 本段未完成；保留当前终端，停下报告，不执行下一段'
@@ -778,10 +824,10 @@ b9_evening_readonly
 
 ### P1：第3节的正式迁移 --confirm-upgrade
 
-执行前：已获本版本“同意部署”，处于12月17日14:00–20:00；真实timer续期及APK门禁已通过；当天最新副本precheck为readyForMigration=true；第2节维护与应用/timer完全停止；环境备份、旧release、Window A配置齐全。此命令会迁移生产；仅在获本新版本批准后执行，当前日期未到，不得提前运行。
+执行前：已获本版本“同意部署”，处于12月16日17:30–19:00；真实timer续期及APK门禁已通过；当天最新副本precheck为readyForMigration=true；第2节维护与应用/timer完全停止；环境备份、旧release、Window A配置齐全。此命令会迁移生产；仅在获本新版本批准后执行。P1 启动须严格早于 19:00，临近截止无法完成交互时不启动。
 
 ```sh
-source /root/private/window-b-tenancy-v1.0.5/env.sh && {
+source /root/private/window-b-tenancy-v1.0.6/env.sh && {
 b_personal_migrate() {
 b_check_window || return 1
 b_assert_stopped || return 1
@@ -793,6 +839,7 @@ PY
 b_check test -f "$BACKUP_DIR/environment.before" || return 1
 b_check test ! -e "$BACKUP_DIR/migration.json" || return 1
 # 口令只由本人在TTY输入两次；stdout只保存报告，stderr保留交互提示。
+b_check_window || return 1
 b_check "$NODE_BIN" "$TARGET_RELEASE/deploy/migrate-linux-tenancy.mjs" --database "$DATA_DIR/observer.sqlite" --backup-directory "$BACKUP_DIR" --promote-user admin --confirm-upgrade > "$BACKUP_DIR/migration.json" || return 1
 SNAPSHOT_ARCHIVE=$(python3 - "$BACKUP_DIR/migration.json" "$BACKUP_DIR" <<'PY'
 import json,pathlib,re,sys
@@ -817,10 +864,10 @@ b_personal_migrate
 
 ### P2：第4节 enable-tenancy 只读预览
 
-执行前：迁移已通过；current已指向固定v1.0.4；环境为HTTPS IP origin，应用/timer仍停止；两个systemd有效路径核对通过。本人输入现有admin密码及工具显示的确认内容。
+执行前：迁移已通过；current已指向固定v1.0.6；环境为HTTPS IP origin，应用/timer仍停止；两个systemd有效路径核对通过。本人输入现有admin密码及工具显示的确认内容。
 
 ```sh
-source /root/private/window-b-tenancy-v1.0.5/env.sh && {
+source /root/private/window-b-tenancy-v1.0.6/env.sh && {
 b_personal_enable_preview() {
 b_check_window || return 1
 b_assert_stopped || return 1
@@ -837,7 +884,7 @@ b_personal_enable_preview
 执行前：P2预览完全通过且负责人确认，参数/数据库/版本/环境未变。本人再次输入admin密码及完整确认文本。
 
 ```sh
-source /root/private/window-b-tenancy-v1.0.5/env.sh && {
+source /root/private/window-b-tenancy-v1.0.6/env.sh && {
 b_personal_enable_confirm() {
 b_check_window || return 1
 b_assert_stopped || return 1
@@ -854,7 +901,7 @@ b_personal_enable_confirm
 执行前：已按第7节决定回滚并停应用/timer，巡检完全结束；确认SNAPSHOT_ARCHIVE来自本轮实际迁移，失败库及后续增量保留策略已核对；新输出文件不存在。此步骤只解密到备份目录中的新文件，不直接覆盖生产。
 
 ```sh
-source /root/private/window-b-tenancy-v1.0.5/env.sh && {
+source /root/private/window-b-tenancy-v1.0.6/env.sh && {
 b_personal_restore_snapshot() {
 # 只在已决定按第7节回滚时执行；不受继续升级的时间守卫阻挡。
 b_assert_stopped || return 1
@@ -880,8 +927,8 @@ b_personal_restore_snapshot
 - **2026-12-11 12:12:02.399（北京时间）**：资料管理记录“已彻底删除9项回收站记录”，日志的对象名称包含该来源，清除了该来源；12月12日02:01前的既存备份已是物理总数51、有效51，来源ID集合与现在一致、无其他新增/丢失。目前回收站仅1条已恢复的组合记录。旧日志没有记录操作者账号，无法据此指认某个人；能确认是回收站彻底删除业务操作，不是本次迁移或12月13日发布删除来源。
 - 证据：`/var/backups/period-observer/20261208T191414Z-1269438/observer.sqlite`、`collector-repair-4a166423bc503a772d29ee9df78c6583d1907054.sqlite`两份只读备份均有同一删除批次；`before-collector-recapture-20261211T180108Z.sqlite`及当前均为51。只分享名称/ID/时间/计数，不输出网址参数或私有设置。
 
-准备时生产current=/opt/period-observer/releases/score15-bc73633-20261214，GitHub main/baseline=bc73633f32e6c61607fca709801338f52a1dc1cd。2026-12-14本轮用户明确“同意部署”后由本对话Codex执行代理上线评分15码；09:40:06新应用启动，09:42:21完成131秒观察。51来源、2895资料、712开奖及账号/原计划保留，未迁移生产。原版源码和新标签均须保留此功能。
+当前生产由 /opt/period-observer/current/RELEASE_COMMIT 和 .deployed-commit 双重确认，实际为 319a6bbe6ed76ae380a5dd3fc51d583e8e9b7bad，目录 collector-repair-319a6bb-20261215。GitHub main 与服务器源码目录仍为 bc73633，不能用它们替代 current。回滚目标取现场 OLD_RELEASE。
 
-本次新建研究评分方案c8c499eb-6372-4c31-8380-9ed4ffd6b4e5，自动计算/推送/计算前采集均关闭。迁移必须保留该方案与结果、所有首次原文和配置；回滚旧版指本次真实bc73633，不回到缺失评分功能的a8436f6。当前原drawSchedule实际21:35未改；晚间21:38验收前必须先核对真实计划，不能提前宣称21:38已执行。
+原评分方案自动计算、刷新和推送关闭，保留现网设置。已合入评分 d8c26a3 / bc73633 与采集修复 db38b02 / 319a6bb。
 
-旧v1.0.4清单于12月13日获一次性批准，但用户随后选择先上评分功能、重新准备并确认B版本。该旧批准不授权本v1.0.5；本新标签/摘要/逐条清单待用户重新确认。
+本次准备不改变生产服务、数据库、公开 APK 或就绪状态。新制品待确认。
