@@ -1,5 +1,6 @@
 import {costLedgerState,saveCostSettings,saveCostEntry,voidCostEntry,refreshCostLedger} from '../../../lib/cost-ledger-service';
 import {deletePlan} from '../../../lib/plan-lifecycle';
+import {readAnalysis,backtest} from '../../../lib/analysis-service';
 import {saveRankingSelection} from '../../../lib/ranking-selection-service';
 import {readZodiacRanking,saveZodiacRanking,deleteZodiacRanking} from '../../../lib/ranking-zodiac-service';
 import {refreshProbabilityForecasts} from '../../../lib/probability-forecast-service';
@@ -27,6 +28,7 @@ async function handle(request:Request,context:any){
   else if(!publicAuth.includes(path))await account.requirePrincipal(request.method!=='GET'&&path!=='account/password',path.startsWith('users')||path==='settings'||path==='backup'||path==='trash/purge'||(path.startsWith('number-reference')||path.startsWith('wecom/')||path.startsWith('source-alerts/'))&&request.method!=='GET');
   if(request.method==='GET'){
    if(path==='state')return Response.json(await svc.state(url.searchParams),{headers:{'Cache-Control':'no-store'}});
+   if(path==='analysis')return Response.json(await readAnalysis(url.searchParams),{headers:{'Cache-Control':'no-store'}});
    if(path==='ranking/zodiacs')return Response.json(await readZodiacRanking(url.searchParams),{headers:{'Cache-Control':'no-store'}});
    if(path==='wecom')return Response.json(await pushState(),{headers:{'Cache-Control':'no-store'}});
    if(path==='source-alerts')return Response.json(await readSourceAlerts(),{headers:{'Cache-Control':'no-store'}});
@@ -59,6 +61,7 @@ async function handle(request:Request,context:any){
    case 'users/update':result=await account.updateUser(body);break;
    case 'account/password':result=await account.changePassword(body);break;
    case 'sources/delete':result=await manage.deleteSources(body);break;
+   case 'analysis/backtest':result=await backtest(body);break;
    case 'ranking/selection':result=await saveRankingSelection(body);break;
    case 'ranking/zodiacs/save':result=await saveZodiacRanking(body);break;
    case 'ranking/zodiacs/delete':result=await deleteZodiacRanking(body);break;

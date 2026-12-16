@@ -1,0 +1,66 @@
+.lab{display:grid;gap:16px;grid-template-columns:minmax(0,1fr);font-size:14px;font-variant-numeric:tabular-nums;color:#203751;min-width:0}
+.lab .panel{margin:0;min-width:0;padding:18px}
+.lab-intro{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;background:linear-gradient(118deg,#fff,#e1efff);border:1px solid #cfe1fb;border-radius:13px;padding:20px}
+.lab-intro strong,.lab-actions,.lab-toolbar,.lab-tabs,.lab-step,.lab a{display:flex;align-items:center;gap:10px}
+.lab-intro strong{font-size:18px}
+.lab-intro p,.lab .lab-note,.lab-empty p{font-size:13px;line-height:1.75;color:#536982;margin:8px 0}
+.lab .lab-note{margin:14px 0 0}
+.lab-actions,.lab-toolbar{flex-wrap:wrap}
+.lab-toolbar{margin:12px 0;align-items:flex-end}
+.lab-toolbar:first-child{margin-top:0}
+.lab-toolbar b,.lab-toolbar .lab-link{align-self:center}
+.lab fieldset{margin:0;min-width:0;padding:0;border:none}
+.lab .lab-toolbar label{display:grid;gap:6px;color:#556783;font-size:12px;min-width:0;max-width:100%}
+.lab .lab-toolbar input[type=number]{width:118px}
+.lab .lab-toolbar input[type=search]{width:min(240px,100%)}
+.lab select,.lab .lab-toolbar input{max-width:100%;min-width:0;width:auto;min-height:36px;padding:6px 10px;border:1px solid #cbdcf1;background:white;border-radius:7px;color:#183856;font-size:14px}
+.lab .lab-picker{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(260px,100%),1fr));gap:6px;padding:8px;max-height:239px;overflow:auto;background:#f5f9ff;border:1px solid #e0eafa;border-radius:10px}
+.lab .lab-picker label{display:flex;align-items:center;gap:7px;cursor:pointer;padding:9px 8px;font-size:13px;border-radius:6px;overflow-wrap:anywhere}
+.lab .lab-picker label:has(input:checked){background:#dfedff;color:#005abd}
+.lab .lab-picker input{margin:0;width:16px;height:16px;flex:none;accent-color:#1677ed}
+.lab small{font-weight:400;color:#617591;font-size:12px;white-space:nowrap}
+.lab summary{cursor:pointer;margin:15px 0;color:#16599d}
+.lab .lab-step{padding:7px;border-bottom:1px solid #e5effa}
+.lab-step span{flex:1;overflow-wrap:anywhere}
+.lab-step button{flex-shrink:0}
+.lab .lab-link,.lab a{color:#0863bd;font-size:13px;font-weight:550;text-decoration:none}
+.lab .lab-link{background:transparent;border:0;cursor:pointer;padding:6px 5px;white-space:normal;text-align:left}
+.lab .lab-link:hover,.lab a:hover{text-decoration:underline}
+.lab button:disabled{opacity:.55;cursor:default}
+.lab .lab-tabs{display:flex;border-bottom:1px solid #deebf9;gap:16px}
+.lab-tabs button{border:0;background:none;border-bottom:3px solid transparent;padding:10px 4px;cursor:pointer;color:#4c6482;font-weight:600}
+.lab-tabs button[aria-pressed=true]{color:#006bec;border-color:#087bff}
+.lab-overview{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:14px}
+.lab-overview div{padding:13px;border-radius:9px;background:#f2f7ff;font-size:12px;color:#526983}
+.lab-overview strong{display:block;font-size:20px;color:#135cbc;margin-top:4px;overflow-wrap:anywhere}
+.lab .table-scroll{overflow:auto;max-height:68vh;margin:12px 0}
+.lab table{width:100%;font-size:13px;white-space:nowrap}
+.lab table th,.lab table td{padding:12px 10px;text-align:left}
+.lab table th{position:sticky;top:0;z-index:2;background:#edf5ff}
+.lab tr td:first-child,.lab tr th:first-child{position:sticky;left:0;z-index:1;min-width:134px;max-width:220px;white-space:normal;overflow-wrap:anywhere;background:#fff}
+.lab tr th:first-child{z-index:3;background:#edf5ff}
+.lab .lab-current td,.lab .lab-current td:first-child{background:#f0f6ff}
+.lab .lab-focus{color:#0669c9;font-weight:650}
+.lab .lab-good{color:#00815a}
+.lab .lab-bad,.lab [role=alert]{color:#c0343f}
+.lab .lab-issues{white-space:normal;display:block;max-height:78px;overflow:auto;margin-top:5px}
+.lab table .lab-numbers{white-space:normal;min-width:215px;line-height:1.9;word-spacing:6px}
+.lab .lab-hit{color:#047c5c;background:#ddf8ec;font-weight:bold}
+@media(max-width:740px){
+ .lab .panel,.lab-intro{padding:12px}
+ .lab .lab-tabs,.lab .lab-actions,.lab .lab-toolbar{gap:7px}
+ .lab .lab-tabs{justify-content:space-between}
+ .lab-tabs button{font-size:13px}
+ .lab .lab-toolbar label{flex:1 1 42%}
+ .lab .lab-toolbar label input[type=number]{width:100%}
+ .lab .lab-picker{max-height:204px}
+ .lab .lab-step{font-size:12px;gap:4px;padding:6px 0}
+ .lab .lab-step select{max-width:42%;font-size:12px}
+ .lab-overview{grid-template-columns:1fr 1fr}
+ .lab-overview strong{font-size:17px}
+ .lab tr td:first-child,.lab tr th:first-child{min-width:97px;max-width:116px}
+ .lab .lab-actions{justify-content:center}
+}
+.workspace-theme .sidebar .self-submenu a.active:is([href$="view=analysis"],[href$="view=ranking-archive"]){background:#d8eaff!important;color:#075cae!important;font-weight:650}
+.lab-results{scroll-margin-top:76px}
+.lab .lab-toolbar input:not([type=number]){max-width:100%}

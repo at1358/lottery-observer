@@ -95,7 +95,7 @@ export async function customCombinationData(ids:string[],year:number){
    const selectedValues=plan.type==='manual-zodiacs'?row.recommendedZodiacs||[]:row.killNumbers,valid=isManualMaterial(plan)?row.valid&&selectedValues.length>0:!!row.killZodiac,values=isManualMaterial(plan)?selectedValues:row.killZodiac?[row.killZodiac]:[],raw=isManualMaterial(plan)?row.rawLines.map((r:any)=>r.raw).join('\n'):`${row.issue}期：绝杀一肖【${row.killZodiac||'待补'}】\n依据：${row.sourceYear}年第${row.sourceIssue}期 ${row.sourceZodiac||'待补'}${row.sourceNumber||''}\n对应号码：${row.killNumbers.join(' ')}`;
    const mapping=resolveZodiacs(row.issue),zodiacs=mapping?.zodiacs;
    const parsed={valid,values,warnings:valid?[]:[row.reason],...(['生肖','杀肖'].includes(kind)&&zodiacs?{sourceRules:{zodiacs,mappingOrigin:mapping.origin,mappingProvenance:mapping.provenance}}:{})},recordKey=JSON.stringify([ruleKey,row.issue,row.basisKey,selectedValues,parsed.sourceRules||null]);
-   records.push({id:'custom:'+id+':'+row.issue,materialId:id,year,issue:row.issue,kind,raw,parsed,recordKey,first_seen:row.generatedAt||row.firstSeen,historical:row.mode!=='forecast'});
+   records.push({id:'custom:'+id+':'+row.issue,materialId:id,year,issue:row.issue,kind,raw,parsed,recordKey,first_seen:row.generatedAt||row.firstSeen,wasBacktest:row.wasBacktest,historical:row.mode!=='forecast'});
   }
  }
  return {materials,records};
