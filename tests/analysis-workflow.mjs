@@ -43,5 +43,15 @@ const saved=await api('combinations/save',result.reports.find(r=>!r.id).plan);
 assert.equal(saved.plan.push.enabled,false);assert.equal(saved.plan.calculation.enabled,false);
 const rerun=await api('analysis/backtest',{year,planId:saved.plan.id});
 assert.deepEqual(rerun.reports,result.reports);
+assert.equal((await api('analysis')).plans.find(r=>r.id===saved.plan.id).hasExclusions,true);
+assert.ok(result.missed.length>0);
+for(const r of result.reports){
+ assert.deepEqual(r.periods.map(p=>p.issue),r.simulation.entries.map(e=>e.issue));
+ assert.equal(r.simulation.entries.at(-1).balance,r.simulation.balanceCents);
+}
+const second=await api('combinations/save',{...plan,year,name:'测试对照',steps:plan.steps.slice(0,1)});
+const comparison=await api('analysis/backtest',{year,planId:saved.plan.id,compare:[second.plan.id]});
+assert.equal(comparison.reports.filter(r=>r.chosen).length,2);
+assert.equal(comparison.common,15);
 assert.equal(readFileSync(process.env.QA_WECOM_LOG,'utf8'),'');db.close();
 console.log('PASS analysis authentication, original archive, read-only comparison, separate save and replay, no messages');

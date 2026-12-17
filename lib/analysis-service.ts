@@ -32,7 +32,16 @@ export async function readAnalysis(params:URLSearchParams){
   const data=await evidence(year,sources,true);
   return {year,years,latest:data.draws.at(-1)?.issue,ranking:rankArchives(data)};
  }
- return {year,years,sources,custom,plans:plans.map(p=>({id:p.id,name:p.name,algorithm:p.algorithm}))};
+ const killingSources=new Set(sources.filter(s=>s.kind?.startsWith('杀')).map(s=>s.id));
+ const killingMaterials=new Set(custom.filter(c=>!['manual-numbers','manual-zodiacs'].includes(c.type)).map(c=>c.id));
+ function isExclusion(step:{mode:string,type:string,sourceId:string,materialId:string,kind:string}){
+  if(step.mode!=='auto')return step.mode==='exclude';
+  if(step.type==='source')return killingSources.has(step.sourceId);
+  if(step.type==='custom')return killingMaterials.has(step.materialId);
+  return step.kind?.startsWith('杀');
+ }
+ return {year,years,sources,custom,plans:plans.map(p=>({id:p.id,name:p.name,algorithm:p.algorithm,
+  hasExclusions:p.algorithm!=='score15'&&p.steps.some(isExclusion)}))};
 }
 
 export async function backtest(input:Record<string,unknown>){

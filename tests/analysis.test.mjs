@@ -68,3 +68,38 @@ test('gross 47x returns 470 less 200; zero candidate pool is not charged',()=>{
  const e=comparePlans(d,{},[plan(['a'])]).reports.find(r=>r.id===0);
  assert.equal(e.rate,0);assert.equal(e.simulation.hitRate,null);assert.equal(e.simulation.totalStakeCents,0);
 });
+
+test('missed draws distinguish shared kills and exclude winners outside the retained pool',()=>{
+ const d=fixture([1,2,3,4,5]);
+ const p=plan();
+ const r=comparePlans(d,{},[p]);
+ assert.deepEqual(r.missed.map(m=>[m.issue,m.number,m.killers.map(k=>k.name)]),
+  [['001',1,['a']],['002',2,['a','b']],['003',3,['b']]]);
+ assert.deepEqual(r.missed[1].killers[0].values,[1,2]);
+ assert.equal(r.exclusions.reduce((n,e)=>n+e.rescued,0),r.missed.filter(m=>m.killers.length===1).length);
+ const include={type:'manual',mode:'include',kind:'号码',values:'02 04'};
+ const filtered=comparePlans(d,{},[researchPlan({...p,steps:[...p.steps,include]},year)]);
+ assert.deepEqual(filtered.missed.map(m=>m.issue),['002']);
+ assert.equal(filtered.missed[0].killers.length,2);
+ assert.equal(filtered.exclusions[0].rescued,0);
+});
+test('daily entries reconcile negative balances, returns, peak drawdown and missing rows',()=>{
+ const d=fixture([1,4,2,3,4]);d.periods[6].status='failed';
+ const r=comparePlans(d,{capital:5,stake:10,odds:47,otherOdds:45},[plan()]);
+ const main=r.reports.find(s=>s.id===0),s=main.simulation;
+ assert.deepEqual(s.entries.map(e=>[e.issue,e.stake,e.returned,e.profit,e.balance,e.dip]),[
+  ['001',1000,0,-1000,-500,1000],['002',1000,47000,46000,45500,0],
+  ['004',1000,0,-1000,44500,1000],['005',1000,47000,46000,90500,0]]);
+ assert.equal(s.entries.reduce((n,e)=>n+e.profit,0),s.profitCents);
+ assert.equal(s.balanceCents,s.entries.at(-1).balance);assert.equal(s.drawdown,1000);
+ assert.equal(main.alternate.profitCents,86000);assert.equal(main.alternate.entries,undefined);
+ assert.equal(r.reports.filter(s=>s.chosen).length,1);
+});
+test('empty candidate pool has a flat ledger, scored support is never a hard kill',()=>{
+ const d=fixture([1,2]);d.predictions[0].parsed=parsed([1]);
+ const s=comparePlans(d,{},[plan()]).reports.find(r=>r.id===0).simulation;
+ assert.deepEqual(s.entries[0],{issue:'001',stake:0,returned:0,profit:0,balance:200000,dip:0});
+ const score=researchPlan({algorithm:'score15',steps:d.sources.map(s=>({type:'source',sourceId:s.id,mode:'auto'}))},year);
+ const r=comparePlans(d,{},[score]);
+ assert.deepEqual(r.missed,[]);assert.deepEqual(r.exclusions,[]);
+});

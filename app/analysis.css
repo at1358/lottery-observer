@@ -61,6 +61,21 @@
  .lab tr td:first-child,.lab tr th:first-child{min-width:97px;max-width:116px}
  .lab .lab-actions{justify-content:center}
 }
-.workspace-theme .sidebar .self-submenu a.active:is([href$="view=analysis"],[href$="view=ranking-archive"]){background:#d8eaff!important;color:#075cae!important;font-weight:650}
+.workspace-theme .sidebar .self-submenu a.active:is([href$="view=analysis-kills"],[href$="view=analysis-profit"],[href$="view=analysis"],[href$="view=ranking-archive"]){background:#d8eaff!important;color:#075cae!important;font-weight:650}
 .lab-results{scroll-margin-top:76px}
 .lab .lab-toolbar input:not([type=number]){max-width:100%}
+.lab fieldset{margin-top:14px}
+.lab .lab-balance{border:1px solid #dae8fc;border-radius:12px;padding:16px;margin:16px 0;background:linear-gradient(180deg,#f4f9ff,white)}
+.lab-balance .lab-actions{justify-content:space-between}
+.lab-balance p{font-size:13px;line-height:1.8;color:#536982}
+.lab-balance svg{display:block;width:100%;height:138px;margin:10px auto}
+.lab td.lab-killers{white-space:normal;min-width:205px;max-width:470px;line-height:1.7;overflow-wrap:anywhere}
+.lab-killers span{color:#1266ba}
+.lab-killers div+div{border-top:1px dashed #d9e5ef;margin-top:4px;padding-top:4px}
+.lab .lab-balance b,.lab .lab-toolbar b{overflow-wrap:anywhere}
+@media(max-width:740px){
+ .lab-balance svg{height:98px}
+ .lab .lab-balance{padding:10px}
+ .lab .lab-toolbar label select{width:100%}
+ .lab .lab-balance .lab-actions{justify-content:space-between}
+}
